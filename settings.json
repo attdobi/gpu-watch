@@ -1,1 +1,5 @@
-{"max_usd":4000,"pro_max_usd":10000}
+{
+  "max_usd": 4000,
+  "pro_max_usd": 10000,
+  "studio_max_usd": 25000
+}

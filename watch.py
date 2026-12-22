@@ -1,3 +1,4 @@
+from studio import PAGES,EXPER,studio_extract
 import json,re,sys,subprocess,datetime
 from pathlib import Path
 from urllib.parse import quote_plus,urlsplit
@@ -44,7 +45,7 @@ def parse(site,name,body,url):
     return dict(site=site,title=name,gb=gb,usd=price,status=state,stores=stores,url=url)
 
 def match(r):
-    return r['status']=='available' and r['usd'] is not None and 0<r['usd']<=(CONFIG['pro_max_usd'] if r['gb']>32 else LIMIT)
+    return r['status']=='available' and r['usd'] is not None and 0<r['usd']<=(CONFIG['studio_max_usd'] if r.get('sku') else CONFIG['pro_max_usd'] if r['gb']>32 else LIMIT)
 
 def extract(page,site):
     if site=='NVIDIA':
@@ -82,6 +83,8 @@ def scan():
     found={}; issues=[]
     jobs=[('NVIDIA','5090',SOURCES['NVIDIA'])]
     jobs.extend((s,q,u+quote_plus(q)) for q in ['RTX 5090','RTX PRO 5000','RTX PRO 5500','RTX PRO 6000'] for s,u in SOURCES.items() if s!='NVIDIA')
+    jobs.extend(('Studio',sku,url) for sku,url in PAGES.items())
+    jobs.append(('Studio','Expercom',EXPER))
     with sync_playwright() as p:
         browser=p.chromium.launch()
         page=browser.new_page(locale='en-US')
@@ -99,7 +102,7 @@ def scan():
                         if val and select.input_value()!=val:
                             select.select_option(value=val,force=True)
                             page.wait_for_timeout(4000)
-                rows=extract(page,site)
+                rows=studio_extract(page,q) if site=='Studio' else extract(page,site)
                 if not rows or all(r['status']=='unknown' or not r['usd'] for r in rows):
                     issues.append([site,q,'No verifiable results. Check page or store selection.',url])
                 for row in rows: found[row['url']]=row
@@ -119,7 +122,7 @@ def main():
     with (ROOT/'history.jsonl').open('a') as f: f.write(json.dumps(report)+'\n')
     for r in rows:
         if match(r) and r['usd']<old.get(r['url'],float('inf')):
-            notify('%d GB • $%.2f • %s %s — see latest.json'%(r['gb'],r['usd'],r['site'],', '.join(r['stores'])))
+            notify('%d GB • $%.2f • %s %s — see latest.json'%(r['gb'],r['usd'],r['site']+' '+r.get('sku',''),', '.join(r['stores'])))
     if issues and (not prev.get('issues') or not rows): notify(f'{len(issues)} checks inconclusive. See latest.json.')
     print(report['checked'],len(rows),'rows',len(issues),'issues',flush=True)
 if __name__=='__main__': main()

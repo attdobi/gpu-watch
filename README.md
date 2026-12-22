@@ -38,3 +38,12 @@ The monitor reports issues when a query has no usable results. Retailer changes,
 filters, bot checks and search ranking can hide stock. Prices use Our Price when present, otherwise the lowest matching
 four- or five-digit dollar value on a result card. Verify condition, seller, full
 price and pickup availability before purchasing. Third-party offers may appear.
+
+## Mac Studio
+The independent studio_max_usd setting is $25,000 before tax. Checks B&H product pages and
+Expercom price-list rows for M5 Ultra 8 TB machines Z1U500071 (256 GB, 64 GPU cores),
+Z1U50009R (256 GB, 80 cores), and Z1U5000TM (512 GB, 80 cores).
+Explicit stock required. Preorders and coming-soon offers do not alert.
+The Studio parser expects five-digit USD prices. Inspect latest.json for unresolved pages.
+If you already installed an older version, stop it, then copy watch.py, studio.py and
+settings.json into the project (preserve any custom thresholds) and run bash install.sh there.
