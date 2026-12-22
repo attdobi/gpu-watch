@@ -12,7 +12,7 @@ In ~/Projects/gpu-watch, use these commands after installation.
 - Check results after a few minutes with `open -a TextEdit latest.json`. Inspect issues
   and URLs on first use. Logs are watch.log and errors.log. History is appended
   to history.jsonl. These local files may be deleted when the job is stopped.
-- Change max_usd in settings.json to adjust the inclusive pre-tax threshold.
+- Change max_usd (5090) or pro_max_usd (PRO cards) in settings.json to adjust the inclusive pre-tax threshold.
 - Run every 15 minutes with `.venv/bin/python schedule.py fast`.
 - Restore daily checks with `.venv/bin/python schedule.py daily`.
 - Unload and remove the agent with `.venv/bin/python schedule.py stop`.
@@ -26,7 +26,7 @@ and Micro Center, plus NVIDIA's 5090 FE page. Targets RTX 5090 (any brand)
 and Blackwell RTX PRO 5000 (48/72 GB), 5500 (84 GB), 6000 (96 GB).
 PRO titles need an explicit compatible capacity and Blackwell or GDDR7.
 Results are sorted by descending memory then ascending price. Only newly seen
-available offers up to $4,000 or price drops under that limit trigger price alerts.
+available offers up to $4,000 for 5090 or $10,000 for RTX PRO or price drops under that limit trigger price alerts.
 Alerts are local to the Mac. No automatic purchases or account credentials.
 
 Central Computers searches across San Mateo, Sunnyvale, Santa Clara, San Francisco
@@ -35,6 +35,6 @@ An empty stores list means location unconfirmed. Micro Center attempts to select
 Santa Clara via a standard store selector and requires Santa Clara stock text.
 Check the store directly if selection fails. An unresolved page is not proof of no stock.
 The monitor reports issues when a query has no usable results. Retailer changes, regional
-filters, bot checks and search ranking can hide stock. Prices are the lowest matching
+filters, bot checks and search ranking can hide stock. Prices use Our Price when present, otherwise the lowest matching
 four- or five-digit dollar value on a result card. Verify condition, seller, full
 price and pickup availability before purchasing. Third-party offers may appear.

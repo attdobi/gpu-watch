@@ -4,11 +4,12 @@ from urllib.parse import quote_plus,urlsplit
 from playwright.sync_api import sync_playwright
 
 ROOT=Path(__file__).resolve().parent
-LIMIT=json.loads((ROOT/'settings.json').read_text())['max_usd']
+CONFIG=json.loads((ROOT/'settings.json').read_text())
+LIMIT=CONFIG['max_usd']
 STORES=['San Mateo','San Francisco','Sunnyvale','Santa Clara','East Bay']
 SOURCES={
 'Central Computers':'https://www.centralcomputer.com/catalogsearch/result/?q=',
-'Micro Center':'https://www.microcenter.com/search/search_results.aspx?Ntt=',
+'Micro Center':'https://www.microcenter.com/search/search_results.aspx?storeid=195&Ntt=',
 'Best Buy':'https://www.bestbuy.com/site/searchpage.jsp?st=',
 'B&H':'https://www.bhphotovideo.com/c/search?q=',
 'NVIDIA':'https://marketplace.nvidia.com/en-us/consumer/graphics-cards/nvidia-geforce-rtx-5090/'}
@@ -21,9 +22,13 @@ def model(name):
             if re.search(fr'\b{n}\s*GB',name,re.I): return n
 
 def parse(site,name,body,url):
+    if site=='Micro Center' and not model(name) and re.search('RTX PRO',name,re.I):
+        name+=' '+ ' '.join(re.findall(r'(?:48|72|84|96)\s*GB',body,re.I)[:1])
     gb=model(name)
     if not gb or not url.startswith('https://') or urlsplit(url).hostname!=urlsplit(SOURCES[site]).hostname: return
-    amounts=re.findall(r'\$\s*(\d{1,3},\d{3}|\d{4,5})(?:\.(\d\d))?(?![\d,])',body)
+    current=re.search(r'our price\s*:?\s*(\$\s*[\d,.]+)',body,re.I)
+    price_text=current[1] if current else re.sub(r'(?:save|savings|original price|was)\s*:?\s*\$\s*[\d,.]+','',body,flags=re.I)
+    amounts=re.findall(r'\$\s*(\d{1,3},\d{3}|\d{4,5})(?:\.(\d\d))?(?![\d,])',price_text)
     price=min([float(a.replace(',','')+'.'+(b or '00')) for a,b in amounts],default=None)
     stores=[]
     if site=='Central Computers':
@@ -39,7 +44,7 @@ def parse(site,name,body,url):
     return dict(site=site,title=name,gb=gb,usd=price,status=state,stores=stores,url=url)
 
 def match(r):
-    return r['status']=='available' and r['usd'] is not None and 0<r['usd']<=LIMIT
+    return r['status']=='available' and r['usd'] is not None and 0<r['usd']<=(CONFIG['pro_max_usd'] if r['gb']>32 else LIMIT)
 
 def extract(page,site):
     if site=='NVIDIA':
@@ -107,7 +112,7 @@ def main():
     path=ROOT/'latest.json'
     prev=json.loads(path.read_text()) if path.exists() else {}
     old={r['url']:r['usd'] for r in prev.get('listings',[]) if match(r)}
-    report=dict(checked=datetime.datetime.now().astimezone().isoformat(),limit=LIMIT,listings=rows,issues=issues)
+    report=dict(checked=datetime.datetime.now().astimezone().isoformat(),limits=CONFIG,listings=rows,issues=issues)
     temp=ROOT/'latest.tmp'
     temp.write_text(json.dumps(report,indent=2))
     temp.replace(path)

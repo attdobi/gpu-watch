@@ -12,6 +12,11 @@ class Checks(unittest.TestCase):
     def test_store(self):
         for s,expected in [('2 IN STOCK AT SANTA CLARA',True),('In stock at Dallas',False),('Out of stock at Santa Clara',False)]:
             self.assertEqual(match(parse('Micro Center','RTX 5090','$3,999 '+s,SOURCES['Micro Center'])),expected)
+    def test_pro(self):
+        for price,ok in [('8,999.99',True),('10,000.00',True),('10,000.01',False)]:
+            r=parse('Micro Center','RTX PRO 5000 Blackwell','72GB GDDR7 4 IN STOCK at Santa Clara Store Original price $11,999.99 Save $3,000.00 Our price $'+price,SOURCES['Micro Center'])
+            self.assertEqual(r['usd'],float(price.replace(',','')))
+            self.assertEqual(match(r),ok)
     def test_central(self):
         class Fixture:
             def evaluate(self,script):
