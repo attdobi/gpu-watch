@@ -8,7 +8,8 @@ from .stores import PICKUP_STORES
 
 BAD = re.compile(r"\b(?:server|laptop|notebook|mobile|bundle|kit|tower|gaming pc|prebuilt|"
                  r"desktop pc|ryzen|intel core|refurbished|used|renewed|open.box|pre.owned|"
-                 r"pre.?order|back.?order|water.?block|bracket|replacement|adapter|rental|monthly)\b", re.I)
+                 r"pre.?order|back.?order|water.?block|bracket|replacement|adapter|rental|monthly|"
+                 r"external graphics|ai box|egpu|enclosure|backplate|for (?:nvidia |geforce )*rtx)\b", re.I)
 
 PRO = {"5000": (48, 72), "5500": (84,), "6000": (96,)}
 LIMITS = {"RTX 5090": CONFIG["max_usd"],
@@ -37,9 +38,9 @@ def model_for(title):
             return "Mac Studio M5 Ultra"
         if "m7 ultra" in title:
             return "Mac Studio M7 Ultra"
-    if re.search(r"\brtx\s*5090\b", title) and sizes == {32}:
+    if re.search(r"\brtx[ -]*5090\b", title) and sizes == {32}:
         return "RTX 5090"
-    model = re.search(r"\brtx\s*pro\s*(5000|5500|6000)\b", title)
+    model = re.search(r"\brtx[ -]*pro[ -]*(5000|5500|6000)\b", title)
     if not model or "blackwell" not in title or len(sizes) != 1 or not sizes.intersection(PRO[model[1]]):
         return None
     if model[1] == "6000" and not re.search(r"\b(?:workstation|max[- ]?q)\b", title):
@@ -79,6 +80,21 @@ def classify(rows):
                 type(price) not in (int, float) or not math.isfinite(price) or price <= 0):
             continue
         row = dict(listing, model=model, gb=memory(listing["title"]), fresh=False, stock_known=listing.get("stock_known", True))
+        # Expercom's one-variant product feed and its price list use different URLs.
+        # Only collapse links for the same fully specified Mac Studio product.
+        if (model == "Mac Studio M5 Ultra" and url.hostname == "expercom.com"
+                and url.path.startswith("/products/") and re.fullmatch(r"variant=\d+", url.query)
+                and f"{row['gb']}gb-memory-8tb-storage" in url.path
+                and any(f"-{n}-core-gpu-" in url.path and re.search(fr"\b{n}[ -]core GPU\b", row["title"], re.I)
+                        for n in (64, 80))):
+            row["url"] = url._replace(query="", fragment="").geturl()
+        prior = results.get(row["url"])
+        if prior and (prior["price"] != price or prior["gb"] != row["gb"]
+                      or (prior["stock_known"] and row["stock_known"] and prior["in_stock"] != row["in_stock"])
+                      or prior.get("conflict")):
+            row.update(stock_known=False, in_stock=False, delivery="", conflict=True)
+        elif prior and prior["stock_known"] and not row["stock_known"]:
+            continue
         row["reason"] = reason(row)
         results[row["url"]] = row
     return sorted(results.values(), key=lambda r: (bool(r["reason"]), -r["gb"], r["price"]))

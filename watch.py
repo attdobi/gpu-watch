@@ -14,6 +14,21 @@ SOURCES={
 'Best Buy':'https://www.bestbuy.com/site/searchpage.jsp?st=',
 'B&H':'https://www.bhphotovideo.com/c/search?q=',
 'NVIDIA':'https://marketplace.nvidia.com/en-us/consumer/graphics-cards/nvidia-geforce-rtx-5090/'}
+
+
+def santa_clara_stock(body):
+    """Parse a stock statement, never a store selector or a substring of '0 IN STOCK'."""
+    text = " ".join(body.split())
+    counts = re.findall(
+        r"\b(\d+)\+?\s+(?:in\s+)?stock\s+(?:at|in)\s+(?:the\s+)?Santa Clara\b"
+        r"|\bSanta Clara(?: Store)?[ :–-]+(\d+)\+?\s+in stock\b", text, re.I)
+    if counts:
+        return all(int(left or right) > 0 for left, right in counts)
+    return bool(re.search(
+        r"\bin stock (?:at|in) (?:the )?Santa Clara\b|\bSanta Clara(?: Store)?[ :–-]+in stock\b",
+        text, re.I))
+
+
 def model(name):
     if re.search(r'open.box|refurb|used\b|laptop|notebook|gaming (pc|desktop)|ryzen|core (i\d|ultra)|water.?block|box only|server edition|bundle|prebuilt|for (nvidia )?(geforce )?rtx',name,re.I): return
     if re.search(r'rtx[\s-]*5090\b',name,re.I): return 32
@@ -27,9 +42,14 @@ def parse(site,name,body,url):
         name+=' '+ ' '.join(re.findall(r'(?:48|72|84|96)\s*GB',body,re.I)[:1])
     gb=model(name)
     if not gb or not url.startswith('https://') or urlsplit(url).hostname!=urlsplit(SOURCES[site]).hostname: return
-    current=re.search(r'our price\s*:?\s*(\$\s*[\d,.]+)',body,re.I)
-    price_text=current[1] if current else re.sub(r'(?:save|savings|original price|was)\s*:?\s*\$\s*[\d,.]+','',body,flags=re.I)
-    amounts=re.findall(r'\$\s*(\d{1,3},\d{3}|\d{4,5})(?:\.(\d\d))?(?![\d,])',price_text)
+    # Strip discounts and financing before looking for the actual selling price.
+    price_text = re.sub(
+        r'(?:save(?: up to)?|savings|original price|was|regular price|msrp)\s*:?\s*\$\s*[\d,.]+'
+        r'|\$\s*[\d,.]+\s*(?:/(?:mo|month)|per month|off\b|savings\b)', '', body, flags=re.I)
+    current = re.findall(r'our price\s*:?\s*(\$\s*[\d,.]+)', price_text, re.I)
+    if current:
+        price_text = ' '.join(current)
+    amounts=re.findall(r'\$\s*(\d{1,3},\d{3}|\d{4,5})(?:\.(\d\d))?(?![\d,.])',price_text)
     prices = {float(a.replace(',', '') + '.' + (b or '00')) for a, b in amounts}
     price = prices.pop() if len(prices) == 1 else None
     stores=[]
@@ -38,9 +58,9 @@ def parse(site,name,body,url):
             m=re.search(r'(?im)^ *'+s+r' *\n(?:[^\n]*\n){0,4}? *(\d+)\+? *$',body)
             if m and int(m[1]): stores.append(s)
     yes=re.search(r'\bin stock\b|add to cart|buy now|in store \(view\)',body,re.I)
-    no=re.search('out of stock|sold out|unavailable|back.?order|pre.?order|not in stock|open.box|refurbished|coming soon',body,re.I)
+    no=re.search(r'out of stock|sold out|unavailable|back.?order|pre.?order|not in stock|open.box|refurbished|coming soon|special order|when in stock|\b0\+?\s+in stock\b',body,re.I)
     if site=='Micro Center':
-        yes=re.search(r'(?:[1-9]\d*\+? |in )stock\s+(?:at|in)\s+(?:the )?Santa Clara|Santa Clara.{0,25}\bin stock',body,re.I)
+        yes=santa_clara_stock(body)
         if yes and not no: stores=['Santa Clara']
     state='available' if stores or (yes and not no) else ('unknown' if site=='Micro Center' or not no else 'unavailable')
     return dict(site=site,title=name,gb=gb,usd=price,status=state,stores=stores,url=url)
@@ -52,6 +72,8 @@ def extract(page,site):
     if site=='NVIDIA':
         headline = page.locator('h1').first.inner_text()
         text = page.locator('body').inner_text()
+        if re.search(r"\bMemory Size\s*:?\s*32\s*GB\b", text, re.I):
+            headline += " 32GB"
         # A whole storefront can include multiple products or installment amounts.
         if len(set(re.findall(r"\$\s*[0-9][0-9,.]*", text))) != 1:
             return []
@@ -129,7 +151,9 @@ def browser_scan():
             previous_site = None
             page = None
             for site, query, url in _jobs():
-                if site in blocked:
+                # A blocked search results page tells us nothing about direct SKU pages.
+                group = (site, "product" if query in PAGES else "search")
+                if group in blocked:
                     continue
                 if site != previous_site:
                     # An outstanding redirect after a failure must not disrupt the next retailer.
@@ -158,10 +182,14 @@ def browser_scan():
                     priced = [item for item in rows if item["usd"] and item["usd"] > 0]
                     if not priced:
                         issues.append(f"{site} {query}: no verifiable item price in browser.")
+                    elif query == "Expercom":
+                        missing = PAGES.keys() - {item.get("sku") for item in priced}
+                        for sku in sorted(missing):
+                            issues.append(f"Expercom {sku}: exact price-list row unverified. Stock unknown.")
                     for item in priced:
                         found[(item["url"], item.get("sku"))] = _observation(item)
                 except Exception as exc:
-                    blocked.add(site)
+                    blocked.add(group)
                     detail = (str(exc) or type(exc).__name__).splitlines()[0][:160].rstrip(".")
                     issues.append(f"{site} {query}: {detail}. Browser check inconclusive.")
         finally:

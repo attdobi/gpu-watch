@@ -75,6 +75,10 @@ def _verify_central(row, card, fetch, ships):
         raise ValueError("product page and listing disagree")
     if re.search(r'<label>\s*(Special Order|\(Out of Stock\))', detail, re.I):
         return
+    bandwidth = re.search(r'\b(?:Maximum )?Memory Bandwidth\s*:?\s*(\d+(?:\.\d+)?)\s*([GT]B/s)\b',
+                          _text(detail), re.I)
+    if bandwidth:
+        row["bandwidth_gb_s"] = float(bandwidth[1]) * (1000 if bandwidth[2].lower() == "tb/s" else 1)
     locations = _stores(detail)
     if locations:
         row["delivery"] = "Pickup in " + ", ".join(locations)
@@ -125,7 +129,9 @@ def _structured(page, seller, base):
             available = availability == "InStock"
             delivery = ""
             place = offers.get("availableAtOrFrom")
-            if seller == "Micro Center" and isinstance(place, dict) and "Santa Clara" in place.get("name", ""):
+            if (seller == "Micro Center" and isinstance(place, dict)
+                    and re.fullmatch(r"(?:Micro Center\s*[-–:]?\s*)?(?:CA - )?Santa Clara(?: Store)?",
+                                     place.get("name", "").strip(), re.I)):
                 delivery = "Santa Clara pickup"
             shipping = offers.get("shippingDetails")
             if isinstance(shipping, dict):

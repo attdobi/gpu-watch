@@ -15,16 +15,22 @@ def studio_row(sku,body,url):
     body=body.replace('\xa0',' ')
     if not re.search(r'\b'+sku+r'\b',body,re.I): return
     if not all(re.search(s,body,re.I) for s in ('Mac Studio','M5 Ultra',fr'\b{gb}\s*GB\b',r'\b8\s*TB\b')): return
+    # Do not attribute a different variant's price or stock to the requested SKU.
+    gpu_counts = set(re.findall(r'\b(\d+)[ -]core\s+GPU\b', body, re.I))
+    if gpu_counts and gpu_counts != {str(cores)}:
+        return
+    if any(other in body.upper() for other in SKUS if other != sku):
+        return
     if urlsplit(url).hostname=='expercom.com':
         site='Expercom'
-    elif urlsplit(url).hostname=='www.bhphotovideo.com' and SKUS[sku][2].split('/')[0] in url:
+    elif urlsplit(url).hostname=='www.bhphotovideo.com' and urlsplit(url).path==urlsplit(PAGES[sku]).path:
         site='B&H'
     else: return
     # A five-digit whole-machine price, never an upgrade, savings or monthly payment.
     prices=[]
     for line in body.splitlines():
-        if re.search(r'save|was |per month|/mo|[+\-−]\s*\$',line,re.I): continue
-        for m in re.finditer(r'\$\s*(\d{2},?\d{3})(?:\.(\d\d)|00)?(?!\d)',line):
+        if re.search(r'sav(?:e|ings)|was |original price|per month|/mo|[+\-−]\s*\$',line,re.I): continue
+        for m in re.finditer(r'\$\s*(\d{2},?\d{3})(?:\.(\d\d)|00)?(?![\d.,])',line):
             prices.append(float(m[1].replace(',','')+'.'+(m[2] or '00')))
     price = prices[0] if len(set(prices)) == 1 else None
     status='unknown'
@@ -41,6 +47,7 @@ def studio_extract(page,sku):
                 (r:=studio_row(key,body,url or EXPER+'#'+key))]
     body=page.locator('body').inner_text()
     # Ignore other products further down the page.
-    body=re.split(r'Frequently Bought Together|Recommended Accessories|Similar Items',body,flags=re.I)[0]
+    body=re.split(r'Frequently Bought Together|Recommended Accessories|Similar Items|'
+                  r'Protect Your Gear|Business Financing Options',body,flags=re.I)[0]
     r=studio_row(sku,body,page.url)
     return [r] if r else []

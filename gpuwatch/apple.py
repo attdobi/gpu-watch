@@ -3,6 +3,8 @@ import json
 import math
 import re
 
+from .config import POSTAL_CODE
+
 APPLE = "https://www.apple.com/shop/buy-mac/mac-studio"
 EXPERCOM = "https://expercom.com/collections/mac-studio/products.json?limit=250"
 _LD = re.compile(r"""<script\b[^>]*\btype=["']application/ld\+json["'][^>]*>(.*?)</script>""", re.I | re.S)
@@ -47,10 +49,15 @@ def _offer(product, seller, url):
     condition = offers.get("itemCondition", "").rsplit("/", 1)[-1]
     destination = offers.get("shippingDetails", {}).get("shippingDestination", {})
     ships_ca = destination.get("addressCountry") == "US" and "CA" in destination.get("addressRegion", [])
+    delivery = "Shipping to California offered" if ships_ca else ""
+    if (POSTAL_CODE and destination.get("addressCountry") == "US"
+            and destination.get("postalCode") == POSTAL_CODE
+            and not offers.get("shippingDetails", {}).get("doesNotShip")):
+        delivery = f"Shipping to {POSTAL_CODE}"
     new = condition == "NewCondition" or (not condition and seller == "Apple")
     return dict(title=title, url=url, seller=seller, price=price, condition="new" if new else "",
                 in_stock=stock == "InStock", stock_known=stock in {"InStock", "OutOfStock", "SoldOut"},
-                delivery="Shipping to California offered" if ships_ca and stock == "InStock" else "")
+                delivery=delivery if stock == "InStock" else "")
 
 
 def _apple(fetch, rows, issues):
