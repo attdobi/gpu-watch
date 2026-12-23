@@ -13,6 +13,8 @@ The original ZIP contains a complete four-commit Git bundle ending at `56ddbba`.
 - `settings.json` preserves the original inclusive price limits. `.gitignore` excludes the optional local delivery settings and scan output. The [README](README.md) covers installation, operation, coverage and the full watchlist.
 - Run `.venv/bin/python -m unittest -q` to check the scanner, Chromium integration, scheduling, publication and web service.
 - The retailer tests cover zero units in Santa Clara, misleading discounts and monthly payments, conflicting Mac specifications, duplicate Expercom variants and missing SKUs. Memory bandwidth from Central Computers is recorded separately from the reference specifications.
+- The **Store prices** selector compares Apple Store, Amazon, B&H Photo, Best Buy, NVIDIA Marketplace, PNY boards and local retailers by configuration. `gpuwatch/comparison.py` separates dated prices from current listings and retains the original observation dates. `gpuwatch/tracker.py` and `gpuwatch/stockmaid.py` provide supplemental checks. Best Buy's two 5090 SKUs were matched separately, including a page that also listed another retailer.
+- AMD Radeon cards appear in the price comparison and the watchlist without a buy target or alerts. Exact Tech-America SKUs, Central Computers and retailer searches cover the initial models. The [README](README.md#compare-prices) describes how prices expire and which cards are tracked.
 
 ## Live verification
 

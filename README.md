@@ -4,6 +4,20 @@
 
 The Mac mini checks retailers **every four hours** at midnight, 4 a.m., 8 a.m., noon, 4 p.m. and 8 p.m. Pacific. Scans and the website depend on the Mac being awake, online and signed in. GPU Watch never places orders.
 
+## Compare prices
+
+Under **Store prices**, choose a model. The selector separates Workstation and Max-Q editions of the 96 GB RTX PRO 6000 and each M5 Ultra memory and GPU-core combination. Select a price to open the retailer. A **Check store** link is a manual lookup when a recent price is missing.
+
+The watchlist and its counts use direct listings from the current scan. Store comparisons can also include dated observations. GPU Watch keeps these in `references` separately from `listings` in the scan JSON. A reference cannot trigger a notification, reset a previous alert or count as verified inventory.
+
+- A current direct listing takes precedence over a reference for the same product URL. Last-seen retailer prices, including the initial December 22 page checks, expire after seven calendar days. A failed scan never renews their dates.
+- [GPU Restock](https://www.gpurestock.com/coverage) supplies recent Amazon, B&H and Newegg price observations for selected RTX cards. Its quotes expire after 24 hours. [StockMaid](https://stockmaid.com/skus/6614151) provides a second check for the Founders Edition and PNY RTX 5090 at Best Buy. Only its current and previous UTC dates qualify for display.
+- PNY is a board manufacturer. When a direct PNY offer is missing, **PNY via** identifies the seller of that board. NVIDIA Marketplace prices and Bay Area retail prices are separate. A marketplace price alone cannot verify local pickup.
+
+### AMD for local inference
+
+The AMD filter covers Radeon AI PRO R9700 and R9600 (32 GB), Radeon PRO W7800 (32 or 48 GB) and W7900 (48 GB). These are comparison-only, with no assumed purchase target. The dashboard shows listed prices and peak memory bandwidth, and each listing includes cost per GB. The workstation upgrade totals continue to cover NVIDIA cards only. Check the [AMD software support matrix](https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/compatibility/compatibilityrad/native_linux/native_linux_compatibility.html) before planning a mixed-GPU workload. See AMD's [Radeon AI PRO](https://www.amd.com/en/products/graphics/workstations/radeon-ai-pro.html) and [professional GPU specifications](https://www.amd.com/en/products/specifications/professional-graphics.html) for the reference specifications.
+
 ## Install on a Mac
 
 Use Git and Python 3.10 or later. The installer creates a virtual environment, installs Playwright and Chromium, runs the tests and starts a per-user LaunchAgent. The first scan runs immediately. Run these commands from a clone of this repository.
@@ -66,7 +80,7 @@ Reference bandwidth comes from the manufacturers' specifications for [GeForce](h
 
 - Central Computers checks San Mateo, San Francisco, Sunnyvale, Santa Clara and East Bay. Micro Center requires positive Santa Clara stock.
 - Apple and Expercom provide configuration prices. B&H and Expercom checks cover M5 Ultra SKUs Z1U500071, Z1U50009R and Z1U5000TM. A configuration price alone cannot trigger an alert.
-- The monitor also checks Best Buy, NVIDIA, B&H, ASUS US, Tech-America and Amazon US. Amazon search prices are observations only. Chromium runs in a temporary profile for public pages. No personal browser cookies are used.
+- The monitor also checks Best Buy search and specific product pages, NVIDIA Marketplace, PNY, B&H, ASUS US, Tech-America and Amazon US. Amazon search prices are observations only. Chromium runs in a temporary profile for public pages. No personal browser cookies are used.
 - Searches are limited to the pages and product variants supported by each adapter. Access restrictions, page changes and short restocks can result in missed offers. Confirm the full price and fulfillment before buying.
 
 ## Operating the monitor

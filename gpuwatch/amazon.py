@@ -2,8 +2,12 @@
 import html
 import re
 
+from .policy import model_for
+
 SEARCH = "https://www.amazon.com/s?k={}&i=computers"
-QUERIES = ("rtx+5090", "rtx+pro+5000+blackwell", "rtx+pro+5500+blackwell", "rtx+pro+6000+blackwell")
+QUERIES = ("rtx+5090", "rtx+pro+5000+blackwell", "rtx+pro+5500+blackwell", "rtx+pro+6000+blackwell",
+           "radeon+ai+pro+32gb", "radeon+pro+w7800", "radeon+pro+w7900",
+           "mac+studio+m5+ultra+8tb")
 
 _CARD = re.compile(r'<div\b[^>]*\bdata-component-type="s-search-result"[^>]*>', re.I)
 _PRICE = re.compile(
@@ -17,8 +21,14 @@ _EXCLUDE = re.compile(
 
 
 def _standalone(title):
+    if re.search(r"\bMac Studio\b", title, re.I):
+        return bool((model_for(title) or "").startswith("Mac Studio")
+                    and not re.search(r"\b(?:case|dock|mount|for (?:apple )?mac|compatible|stand|cover|hub|"
+                                      r"enclosure|expansion|caddy|upgrade)\b", title, re.I))
     if _EXCLUDE.search(title) or not re.search(r"\b(?:graphics? card|video card|gpu)\b", title, re.I):
         return False
+    if "radeon" in title.lower():
+        return (model_for(title) or "").startswith("Radeon")
     if re.search(r"\bRTX\s*5090\b", title, re.I):
         return bool(re.search(r"\b32\s*GB?\b", title, re.I))
     model = re.search(r"\bRTX\s*PRO\s*(5000|5500|6000)\b", title, re.I)
@@ -59,6 +69,8 @@ def scan(fetch):
                 rows.setdefault(row["url"], row)
         except Exception as error:
             issues.append(f"Amazon US {query.replace('+', ' ')}: {error}")
+            if getattr(error, "code", None) in (403, 429, 503) or isinstance(error, OSError):
+                break
     if rows:
         issues.append("Amazon US: search prices only. Seller, condition, inventory and delivery unverified. No alerts.")
     return list(rows.values()), issues

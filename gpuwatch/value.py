@@ -14,7 +14,15 @@ GPU_SPECS = (
     ("RTX PRO 5500", 84, 1398),
     ("RTX PRO 5000", 48, 1344),
 )
+RADEON_SPECS = (
+    ("Radeon AI PRO R9700", 32, 640),
+    ("Radeon PRO W7900", 48, 864),
+    ("Radeon PRO W7800", 32, 576),
+    ("Radeon PRO W7800", 48, 864),
+    ("Radeon AI PRO R9600", 32, 640),
+)
 PEAK = {(name, gb): speed for name, gb, speed in GPU_SPECS}
+PEAK.update({(name, gb): speed for name, gb, speed in RADEON_SPECS})
 PEAK.update({("Mac Studio M5 Ultra", gb): 1200 for gb in (256, 512)})
 
 

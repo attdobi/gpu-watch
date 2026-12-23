@@ -5,6 +5,7 @@ from urllib.parse import quote_plus,urlsplit
 from playwright.sync_api import sync_playwright
 
 from gpuwatch.config import CONFIG
+from gpuwatch.policy import memory, model_for
 
 LIMIT=CONFIG['max_usd']
 STORES=['San Mateo','San Francisco','Sunnyvale','Santa Clara','East Bay']
@@ -30,6 +31,8 @@ def santa_clara_stock(body):
 
 
 def model(name):
+    if "radeon" in name.lower():
+        return memory(name) if (model_for(name) or "").startswith("Radeon") else None
     if re.search(r'open.box|refurb|used\b|laptop|notebook|gaming (pc|desktop)|ryzen|core (i\d|ultra)|water.?block|box only|server edition|bundle|prebuilt|for (nvidia )?(geforce )?rtx',name,re.I): return
     if re.search(r'rtx[\s-]*5090\b',name,re.I): return 32
     m=re.search(r'rtx[\s-]*pro[\s-]*(5000|5500|6000)\b',name,re.I)
@@ -66,6 +69,8 @@ def parse(site,name,body,url):
     return dict(site=site,title=name,gb=gb,usd=price,status=state,stores=stores,url=url)
 
 def match(r):
+    if "radeon" in r.get("title", "").lower():
+        return False
     return r['status']=='available' and r['usd'] is not None and 0<r['usd']<=(CONFIG['studio_max_usd'] if r.get('sku') else CONFIG['pro_max_usd'] if r['gb']>32 else LIMIT)
 
 def extract(page,site):
@@ -83,14 +88,14 @@ def extract(page,site):
           let result=[];
           for(let a of document.querySelectorAll('a[href]')){
             let name=(a.innerText||a.title||a.querySelector('img')?.alt||'').trim();
-            if(!/rtx[\s-]*(pro[\s-]*)?(5090|5000|5500|6000)/i.test(name)) continue;
+            if(!/rtx[\s-]*(pro[\s-]*)?(5090|5000|5500|6000)|radeon\s+(ai\s+)?pro\s+(r9[67]00|w7[89]00)/i.test(name)) continue;
             let box=a.closest('li.product-item,.product-item-info,.product_wrapper,.sku-item,[data-testid="product-card"],[data-selenium="miniProductPage"]');
             if(!box){
               box=a.parentElement;
               for(let i=0;i<5 && box && !/\$\s*\d/.test(box.innerText);i++) box=box.parentElement;
             }
             if(!box||box===document.body||box.innerText.length>5000) continue;
-            let links=new Set([...box.querySelectorAll('a[href]')].filter(l=>/rtx[\s-]*(pro[\s-]*)?\d{4}/i.test(l.innerText)).map(l=>l.pathname));
+            let links=new Set([...box.querySelectorAll('a[href]')].filter(l=>/rtx[\s-]*(pro[\s-]*)?\d{4}|radeon\s+(ai\s+)?pro/i.test(l.innerText)).map(l=>l.pathname));
             if(links.size>1) continue;
             let body=box.innerText;
             for(let el of box.querySelectorAll('li,tr'))
@@ -117,7 +122,8 @@ def extract(page,site):
 
 
 def _jobs():
-    queries = ("RTX 5090", "RTX PRO 5000", "RTX PRO 5500", "RTX PRO 6000")
+    queries = ("RTX 5090", "RTX PRO 5000", "RTX PRO 5500", "RTX PRO 6000",
+               "Radeon AI PRO", "Radeon PRO W7800", "Radeon PRO W7900")
     yield "NVIDIA", "5090", SOURCES["NVIDIA"]
     for site in ("Micro Center", "Best Buy", "B&H"):
         for query in queries:

@@ -12,7 +12,8 @@ SEARCHES = {
     "Micro Center": "https://www.microcenter.com/search/search_results.aspx?storeid=195&Ntt=",
     "B&H": "https://www.bhphotovideo.com/c/search?sts=ma&q=",
 }
-CARD = re.compile(r'\bRTX\s*(?:5090|PRO\s*(?:5000|5500|6000))\b', re.I)
+CARD = re.compile(r'\b(?:RTX\s*(?:5090|PRO\s*(?:5000|5500|6000))|'
+                  r'Radeon\s+(?:AI\s+)?PRO\s+(?:R9[67]00|W7[89]00))\b', re.I)
 EXCLUDE = re.compile(
     r'\b(?:server|notebook|laptop|desktop PC|chassis|bundle|software|kit|cable|'
     r'refurbished|used|open.box|rebuilt|pre.owned|cooler|water.block|non.retail)\b', re.I)
@@ -50,7 +51,7 @@ def _central_cards(page):
         url = urljoin(CENTRAL, html.unescape(anchor[1]))
         if not url.startswith(CENTRAL + "/") or not CARD.search(title) or EXCLUDE.search(title):
             continue
-        if not re.search(r'graphics card|gddr7', title, re.I):
+        if not re.search(r'graphics? card|gddr[67]', title, re.I):
             continue
         yield (dict(title=title, seller="Central Computers", price=float(price[1]),
                     url=url, in_stock=False, stock_known=False, delivery="", condition="new"), card)
@@ -152,7 +153,7 @@ def scan(fetch):
         ships = "We ship to any address within the United States" in _text(fetch(CENTRAL + "/pickup-and-shipping"))
     except Exception as exc:
         issues.append(f"Central Computers shipping policy: {exc}")
-    for query in ("5090", "rtx+pro+blackwell"):
+    for query in ("5090", "rtx+pro+blackwell", "r9700", "w7900", "w7800", "r9600"):
         try:
             page = fetch(CENTRAL + "/catalogsearch/result/?q=" + query)
             for row, card in _central_cards(page):
@@ -169,7 +170,7 @@ def scan(fetch):
     if unverified:
         issues.append(f"Central Computers: {unverified} listings without verified availability or fulfillment. No alerts for these.")
     for seller, base in SEARCHES.items():
-        for query in ("RTX+5090", "RTX+PRO+Blackwell"):
+        for query in ("RTX+5090", "RTX+PRO+Blackwell", "Radeon+AI+PRO", "Radeon+PRO+W"):
             try:
                 for row in _structured(fetch(base + query), seller, base):
                     rows[row["url"]] = row

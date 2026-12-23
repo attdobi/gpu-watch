@@ -4,6 +4,7 @@ from html import escape
 from urllib.parse import urlsplit
 
 from .value import GPU_SPECS, MSRP_5090, value_limit
+from .comparison import store_prices, STORE_STYLE
 
 
 def _text(value):
@@ -143,6 +144,7 @@ def render(data: dict) -> str:
     description_pass = "<h3>For comparison only</h3>" if passes and deals else ""
     description_pass += _group(passes, True)
     comparison = _comparison(data["workstation"]) if data.get("workstation") else ""
+    prices = store_prices(data["offers"], data.get("references", []))
     secondary = ""
     if observations:
         secondary = f"""<section><h2>Price observations <span>{len(observations)}</span></h2>
@@ -151,7 +153,7 @@ def render(data: dict) -> str:
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>GPU Watch · Local report</title><style>{_STYLE}</style></head>
+<title>GPU Watch · Local report</title><style>{_STYLE}{STORE_STYLE}</style></head>
 <body><header><div class="bar">
 <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
 <rect width="32" height="32" rx="8" fill="#b3f4d3"/>
@@ -160,7 +162,7 @@ def render(data: dict) -> str:
 <path d="m11 17 3-3 3 3 4-5" stroke="#163d38" stroke-width="2"/></svg>GPU Watch</div>
 <div class="time">Local report <time>{_timestamp(data["timestamp"])}</time></div></div></header>
 <main><section class="eligible"><div class="eyebrow">Best value today</div><h1>{headline}</h1><p>{description}</p>
-{_group(deals, True)}{description_pass}</section>{comparison}{notes}{secondary}
+{_group(deals, True)}{description_pass}</section>{prices}{comparison}{notes}{secondary}
 <footer>GPU Watch · Mac mini · Snapshot at check time</footer></main></body></html>"""
 
 

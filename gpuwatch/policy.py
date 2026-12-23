@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 from .config import CONFIG, POSTAL_CODE
 from .stores import PICKUP_STORES
+from .value import RADEON_SPECS
 
 BAD = re.compile(r"\b(?:server|laptop|notebook|mobile|bundle|kit|tower|gaming pc|prebuilt|"
                  r"desktop pc|ryzen|intel core|refurbished|used|renewed|open.box|pre.owned|"
@@ -12,6 +13,7 @@ BAD = re.compile(r"\b(?:server|laptop|notebook|mobile|bundle|kit|tower|gaming pc
                  r"external graphics|ai box|egpu|enclosure|backplate|for (?:nvidia |geforce )*rtx)\b", re.I)
 
 PRO = {"5000": (48, 72), "5500": (84,), "6000": (96,)}
+RADEON = {(name.split()[-1].lower(), gb): name for name, gb, _ in RADEON_SPECS}
 LIMITS = {"RTX 5090": CONFIG["max_usd"],
           **{"RTX PRO " + m: CONFIG["pro_max_usd"] for m in PRO},
           "Mac Studio M5 Ultra": CONFIG["studio_max_usd"],
@@ -32,9 +34,22 @@ def model_for(title):
     if len(set(re.findall(r"\brtx[ -]*(?:pro[ -]*)?(\d{4})\b", title))) > 1:
         return None
     sizes = {int(x) for x in re.findall(r"\b(\d+)\s*gb?\b", title)}
+    if "radeon" in title:
+        # Desktop add-in cards only. Some workstation descriptions include an entire PC.
+        if (len(sizes) != 1 or "rtx" in title or re.search(
+                r"\b(?:for (?:amd )?radeon|pc|xeon|system|desktop|ssd|threadripper|"
+                r"replacement|compatible|enclosure|cpu|cooler|waterblock|fan kit)\b", title)):
+            return None
+        chips = set(re.findall(r"\b[wr]\d{4}\b", title))
+        match = re.search(r"\bradeon (?:ai )?pro ([wr]\d{4})\b", title)
+        if match and len(chips) == 1:
+            return RADEON.get((match[1], next(iter(sizes))))
+        return None
     if "mac studio" in title and re.search(r"\b8\s*tb\b", title):
-        cores = re.search(r"\b(64|80)[ -]core gpu\b", title)
-        if "m5 ultra" in title and cores and (sizes == {256} or (sizes == {512} and cores[1] == "80")):
+        cores = set(re.findall(r"\b(\d+)[ -]core gpu\b", title))
+        if ("m5 ultra" in title and cores in ({"64"}, {"80"})
+                and set(re.findall(r"\b(\d+)\s*tb\b", title)) == {"8"}
+                and (sizes == {256} or (sizes == {512} and cores == {"80"}))):
             return "Mac Studio M5 Ultra"
         if "m7 ultra" in title:
             return "Mac Studio M7 Ultra"
@@ -49,10 +64,14 @@ def model_for(title):
 
 
 def reason(row):
+    if row.get("quote_source"):
+        return "Price reference"
     if row["stock_known"] is not True or type(row["in_stock"]) is not bool:
         return "Stock unverified"
     if not row["in_stock"]:
         return "Unavailable"
+    if row["model"].startswith("Radeon"):
+        return "Comparison only"
     if row["price"] > LIMITS[row["model"]]:
         return "Above limit"
     if row["condition"] != "new" or not row["seller"] or "unverified" in row["seller"].lower():
@@ -104,6 +123,9 @@ def changes(rows, history):
     """Missing pages and ambiguous stock never reset an alert. A confirmed sellout does."""
     updated = history.copy()
     for row in rows:
+        if row.get("quote_source"):
+            row["fresh"] = False
+            continue
         key = row["url"]
         if row["stock_known"] is True and row["in_stock"] is False:
             updated.pop(key, None)

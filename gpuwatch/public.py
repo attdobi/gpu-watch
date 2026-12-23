@@ -3,51 +3,28 @@ from datetime import datetime, timedelta
 from html import escape
 from pathlib import Path
 import re
-from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
+from .comparison import HOSTS, price_links, product_link, store_prices, STORE_STYLE
 from .config import CONFIG
 from .stores import PICKUP_STORES
-from .value import GPU_SPECS, PEAK, value_limit
+from .value import GPU_SPECS, PEAK, RADEON_SPECS, value_limit
 
 TEMPLATE = Path(__file__).with_name("public.html")
-HOSTS = {
-    "ASUS eShop US": "eshop.asus.com",
-    "Amazon US (seller unverified)": "www.amazon.com",
-    "Apple": "www.apple.com",
-    "B&H": "www.bhphotovideo.com",
-    "Best Buy": "www.bestbuy.com",
-    "Central Computers": "www.centralcomputer.com",
-    "Expercom": "expercom.com",
-    "Micro Center": "www.microcenter.com",
-    "NVIDIA": "marketplace.nvidia.com",
-    "Tech-America": "www.tech-america.com",
-}
 REASONS = {"Above limit", "Delivery unverified", "Seller or condition unverified",
-           "Santa Clara pickup unverified", "Unavailable", "Stock unverified"}
-MODELS = [(name, gb) for name, gb, _ in GPU_SPECS] + [
+           "Santa Clara pickup unverified", "Unavailable", "Stock unverified", "Comparison only"}
+MODELS = [(name, gb) for name, gb, _ in GPU_SPECS + RADEON_SPECS] + [
     ("Mac Studio M5 Ultra", 512), ("Mac Studio M5 Ultra", 256)]
 ARROW = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>'
 
 
-def product_link(row):
-    """Only link directly to known retailer product paths, without tracking fields."""
-    try:
-        url = urlsplit(row["url"])
-    except ValueError:
-        return ""
-    if (url.scheme != "https" or url.netloc != HOSTS.get(row["seller"])
-            or not url.path.startswith("/") or url.path.startswith("//")
-            or re.search(r'[\\\x00-\x20]', url.path)):
-        return ""
-    return url._replace(query="", fragment="").geturl()
-
-
 def status(row):
-    if row.get("stock_known") is not True or type(row.get("in_stock")) is not bool:
+    if row.get("quote_source") or row.get("stock_known") is not True or type(row.get("in_stock")) is not bool:
         return "Stock unverified"
     if not row["in_stock"]:
         return "Unavailable"
+    if row["model"].startswith("Radeon"):
+        return "Comparison only"
     if row.get("reason") in REASONS:
         return row["reason"]
     if row.get("reason") != "" or row.get("condition") != "new" or not row.get("delivery"):
@@ -56,6 +33,8 @@ def status(row):
 
 
 def target(model, gb):
+    if model.startswith("Radeon"):
+        return None
     return CONFIG["studio_max_usd"] if model.startswith("Mac") else value_limit(gb)
 
 
@@ -99,10 +78,16 @@ def item(row):
 
 def group(key, offers):
     model, gb = key
-    kind = "studio" if model.startswith("Mac") else "pro" if "PRO" in model else "geforce"
+    if model.startswith("Radeon"):
+        kind = "amd"
+    elif model.startswith("Mac"):
+        kind = "studio"
+    else:
+        kind = "pro" if "PRO" in model else "geforce"
     amount = target(model, gb)
+    goal = "—" if amount is None else f"${amount:,.0f}"
     peak = PEAK.get(key)
-    specs = f"{gb} GB" + (" unified · 8 TB SSD" if kind == "studio" else " GDDR7")
+    specs = f"{gb} GB " + {"studio": "unified · 8 TB SSD", "amd": "GDDR6"}.get(kind, "GDDR7")
     if peak:
         specs += f" · {peak:,} GB/s"
     count = len(offers)
@@ -111,24 +96,27 @@ def group(key, offers):
     if not offers:
         return f"""<div class="entry blank" data-kind="{kind}" data-n="0">
         <div class="line"><div class="id"><b>{model}</b><div class="sub">{specs}</div></div>
-        <div class="cost">—</div><div class="goal">${amount:,.0f}</div>
+        <div class="cost">—</div><div class="goal">{goal}</div>
         <span class="badge">No price found</span></div></div>"""
     best = offers[0]
     price = best["price"]
-    diff = price - amount
-    gap = f'${abs(diff):,.2f} {"over" if diff > 0 else "under"}' if diff else "At target"
+    if amount is None:
+        gap = f"${price / gb:,.2f}/GB"
+    else:
+        diff = price - amount
+        gap = f'${abs(diff):,.2f} {"over" if diff > 0 else "under"}' if diff else "At target"
     if n:
         source = "Verified pickup" if best.get("stores") else "Verified offer"
     else:
-        source = "Lowest listed"
+        source = "Lowest direct"
     rows = "".join(item(r) for r in offers)
     return f"""<details class="entry" data-kind="{kind}" data-n="{n}">
         <summary class="line"><div class="id"><b>{model}</b><span class="count">{count_text}</span>
         <div class="sub">{specs}</div></div>
         <div class="cost">${price:,.2f}<div class="sub">{source}</div></div>
-        <div class="goal">${amount:,.0f}<div class="sub">{gap}</div></div>
+        <div class="goal">{goal}<div class="sub">{gap}</div></div>
         {badge(best)}<span class="toggle" aria-hidden="true"></span></summary>
-        <ul>{rows}</ul></details>"""
+        {price_links(key)}<ul>{rows}</ul></details>"""
 
 
 def render(record):
@@ -142,7 +130,7 @@ def render(record):
         if product_link(row):
             groups.setdefault(key, []).append(row)
     for rows in groups.values():
-        rows.sort(key=lambda r: (not tier(r), r["price"], status(r) == "Unavailable"))
+        rows.sort(key=lambda r: (not tier(r), status(r) == "Unavailable", r["price"]))
     priority = {"Hot": 0, "96 GB target": 1, "Consider": 2, "At target": 3,
                 "Above MSRP": 4, "Pass": 5, "": 6}
 
@@ -175,6 +163,8 @@ def render(record):
                       if any(note.startswith(name.split(" (")[0]) for note in record["issues"])})
     coverage = "Some checks were inconclusive at " + ", ".join(missing) + "." if missing else ""
     values = {
+        "prices": store_prices(all_rows, record.get("references", []), interactive=True),
+        "store_style": STORE_STYLE,
         "heading": escape(heading), "message": escape(message), "coverage": escape(coverage),
         "time": stamp.strftime("%b %d, %Y · %I:%M %p %Z").replace("· 0", "· "),
         "iso": stamp.isoformat(), "next": next_check.isoformat(),

@@ -11,12 +11,12 @@ import subprocess
 import sys
 from urllib.request import Request, urlopen
 
-from . import amazon, apple, nvidia, stores
+from . import amazon, amd, apple, bestbuy, comparison, direct, nvidia, stockmaid, stores, tracker
 from .config import CONFIG, ROOT, WORKSTATION
 from .policy import classify, changes
 from .value import rank
 
-SOURCES = (stores, apple, nvidia, amazon)
+SOURCES = (stores, apple, nvidia, amazon, amd, bestbuy, direct, tracker, stockmaid)
 
 
 def fetch(url):
@@ -46,7 +46,11 @@ def collect():
                 print(f"{source}  {len(listings)} listings, {len(errors)} notes", flush=True)
             except Exception as error:
                 issues.append(f"{source}: {error}")
-    return classify(rows), sorted(issues)
+    # A third-party quote must never replace or contradict a direct stock check.
+    direct_rows = classify(r for r in rows if not r.get("quote_source"))
+    urls = {r["url"] for r in direct_rows}
+    quotes = classify(r for r in rows if r.get("quote_source") and r["url"] not in urls)
+    return direct_rows + quotes, sorted(issues)
 
 
 def save(path, text):
@@ -84,8 +88,8 @@ def check(folder, alerts):
     from .report import render
     history = folder / "alerted.json"
     previous = json.loads(history.read_text()) if history.exists() else {}
-    offers, issues = collect()
-    offers = rank(offers, WORKSTATION)
+    rows, issues = collect()
+    offers = rank([row for row in rows if not row.get("quote_source")], WORKSTATION)
     seen = folder / "observed.json"
     observed = json.loads(seen.read_text()) if seen.exists() else {}
     updated = changes(offers, previous)
@@ -98,7 +102,14 @@ def check(folder, alerts):
             issues.append(message)
             print(message, flush=True)
     timestamp = dt.datetime.now().astimezone().isoformat(timespec="seconds")
-    data = dict(timestamp=timestamp, offers=offers, issues=issues, workstation=WORKSTATION)
+    latest = folder / "latest.json"
+    try:
+        prior = json.loads(latest.read_text()) if latest.exists() else {}
+        quotes = comparison.references(rows, prior, timestamp)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        issues.append(f"Could not reuse previous price references: {exc}")
+        quotes = comparison.references(rows, {}, timestamp)
+    data = dict(timestamp=timestamp, offers=offers, issues=issues, workstation=WORKSTATION, references=quotes)
     listings = []
     for row in offers:
         status = "unknown" if not row["stock_known"] else "available" if row["in_stock"] else "unavailable"
@@ -106,10 +117,10 @@ def check(folder, alerts):
         if row["delivery"] == "Santa Clara pickup":
             locations = ["Santa Clara"]
         listings.append(dict(row, site=row["seller"], usd=row["price"], status=status, stores=locations))
-    record = dict(checked=timestamp, limits=CONFIG, listings=listings, issues=issues)
+    record = dict(checked=timestamp, limits=CONFIG, listings=listings, issues=issues, references=quotes)
     report = folder / "latest.html"
     save(report, render(data))
-    save(folder / "latest.json", json.dumps(record, indent=2, allow_nan=False))
+    save(latest, json.dumps(record, indent=2, allow_nan=False))
     with (folder / "history.jsonl").open("a", encoding="utf-8") as log:
         log.write(json.dumps(record, allow_nan=False) + "\n")
     save(seen, json.dumps(snapshot, indent=2))

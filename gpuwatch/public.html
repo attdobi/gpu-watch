@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0c3031">
-<meta name="description" content="Compare RTX 5090, RTX PRO Blackwell and Mac Studio prices, memory and availability. Updated every four hours for the San Francisco Bay Area.">
+<meta name="description" content="Compare RTX 5090, RTX PRO Blackwell, AMD Radeon and Mac Studio prices, memory and availability. Updated every four hours for the San Francisco Bay Area.">
 <title>GPU Watch · Bay Area prices and availability</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23103535'/%3E%3Cpath d='M5 22L13 14L17 18L27 8' fill='none' stroke='%2396f0c8' stroke-width='3'/%3E%3C/svg%3E">
 <style>
@@ -106,7 +106,12 @@ button{font-size:12px;padding:8px 10px}.switch{font-size:12px}.filters{padding:3
 li{display:block;padding:14px 0}ul{padding:0 15px}li .cost{text-align:left;margin-top:6px;display:flex;gap:10px;align-items:baseline}
 .note{padding:14px}.hint{margin-bottom:18px}
 }
-@media(max-width:430px){.controls{display:contents}.tools h2{order:1}.tools label{order:2}.filters{order:3;width:100%}.filters button{flex:auto}}
+@media(max-width:550px){.controls{display:contents}.tools h2{order:1}.tools label{order:2}.filters{order:3;width:100%}.filters button{flex:auto;padding:9px 3px;white-space:nowrap}}
+@media(max-width:355px){.filters button{font-size:11px}}
+{{store_style}}
+.compare-row{display:flex;flex-wrap:wrap;background:#f3faf7;padding:0 24px 12px;gap:15px}
+.compare-row a{font-size:13px;color:#086648;font-weight:550}
+.note a{color:#086648;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -144,6 +149,7 @@ GPU Watch</a><div class="actions">
 </g></svg>
 </div></header>
 <main>
+{{prices}}
 <div class="tools">
 <h2>Watchlist</h2>
 <div class="controls" hidden>
@@ -151,24 +157,55 @@ GPU Watch</a><div class="actions">
 <button data-kind="all" aria-pressed="true">All</button>
 <button data-kind="geforce" aria-pressed="false">GeForce</button>
 <button data-kind="pro" aria-pressed="false">RTX PRO</button>
+<button data-kind="amd" aria-pressed="false">AMD</button>
 <button data-kind="studio" aria-pressed="false">Mac Studio</button>
 </div>
 <label class="switch"><input id="verified" type="checkbox" role="switch">Verified only</label>
 </div>
 </div>
 <div class="list">
-<div class="line labels"><div>Hardware</div><div>Listed price</div><div>Target</div><div>Status</div></div>
+<div class="line labels"><div>Hardware</div><div>Direct price</div><div>Target</div><div>Status</div></div>
 {{groups}}
 <p id="empty" hidden role="status">No matching offers. Try another filter.</p>
 </div>
-<p class="hint">Select a model for store links and pickup details. Verified listings appear first, then the lowest listed prices. Prices are in USD before tax.</p>
+<p class="hint">The watchlist uses this scan’s direct listings. Select a model for store links and pickup details. Verified offers appear first, sold-out listings last.</p>
 <div class="note">
 <p><b>How we rank deals</b> · A verified RTX 5090 at $1,999 or less is Hot. RTX PRO targets scale with memory at the 96 GB price per GB. Pass means stock was verified but the price missed the target.</p>
+<p><b>AMD Radeon</b> · Price comparison only. Check <a href="https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/compatibility/compatibilityrad/native_linux/native_linux_compatibility.html" target="_blank" rel="noopener noreferrer">ROCm support</a> for your software. Treat each card as a separate memory budget.</p>
 <p><b>Coverage</b> · Verified offers require a new item, confirmed stock and eligible pickup or shipping. {{coverage}} Check availability with the seller.</p>
 </div>
 </main>
 <footer><div class="foot"><span>GPU Watch · Scans every 4 hours, Pacific time</span><a href="https://github.com/attdobi/gpu-watch">Source on GitHub ↗</a></div></footer>
 <script>
+const picker = document.querySelector('#model');
+const panels = [...document.querySelectorAll('.price-panel')];
+function showPrices() {
+  for (const panel of panels) {
+    panel.hidden = panel.id !== picker.value;
+    panel.querySelector('h3').hidden = true;
+  }
+}
+function readSelection() {
+  const match = panels.find(p => '#' + p.id === location.hash);
+  if (match) picker.value = match.id;
+  showPrices();
+}
+picker.hidden = false;
+readSelection();
+picker.addEventListener('change', () => {
+  showPrices();
+  history.replaceState(null, '', '#' + picker.value);
+});
+window.addEventListener('hashchange', readSelection);
+for (const link of document.querySelectorAll('.compare-row a')) {
+  link.addEventListener('click', event => {
+    event.preventDefault();
+    picker.value = link.hash.slice(1);
+    picker.dispatchEvent(new Event('change'));
+    document.querySelector('#compare').scrollIntoView();
+    picker.focus({preventScroll:true});
+  });
+}
 const controls = document.querySelector('.controls');
 const buttons = [...controls.querySelectorAll('button')];
 const toggle = document.querySelector('#verified');
