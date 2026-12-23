@@ -151,14 +151,14 @@ def render(data: dict) -> str:
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>GPU Watch · Daily report</title><style>{_STYLE}</style></head>
+<title>GPU Watch · Local report</title><style>{_STYLE}</style></head>
 <body><header><div class="bar">
 <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
 <rect width="32" height="32" rx="8" fill="#b3f4d3"/>
 <path d="M10 5v4m6-4v4m6-4v4M5 10h4m-4 6h4m-4 6h4m14-12h4m-4 6h4m-4 6h4M10 23v4m6-4v4m6-4v4" stroke="#163d38" stroke-width="2"/>
 <rect x="8" y="8" width="16" height="16" rx="2" stroke="#163d38" stroke-width="2"/>
 <path d="m11 17 3-3 3 3 4-5" stroke="#163d38" stroke-width="2"/></svg>GPU Watch</div>
-<div class="time">Daily report <time>{_timestamp(data["timestamp"])}</time></div></div></header>
+<div class="time">Local report <time>{_timestamp(data["timestamp"])}</time></div></div></header>
 <main><section class="eligible"><div class="eyebrow">Best value today</div><h1>{headline}</h1><p>{description}</p>
 {_group(deals, True)}{description_pass}</section>{comparison}{notes}{secondary}
 <footer>GPU Watch · Mac mini · Snapshot at check time</footer></main></body></html>"""

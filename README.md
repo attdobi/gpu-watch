@@ -1,6 +1,8 @@
 # GPU Watch
 
-GPU Watch checks public GPU and Mac Studio listings on macOS and saves a local report with prices, store links and pickup locations. It never places orders. Its daily check runs at **8 a.m. local time** while the user is logged in.
+[Open GPU Watch](https://gpuwatch.attiladobi.com/) to compare Bay Area GPU and Mac Studio prices, stock and pickup locations. Select a model to see store links and prices per GB. **Verified only** hides listings that failed any availability, fulfillment or price-limit check. A verified listing can still be too expensive to recommend.
+
+The Mac mini checks retailers **every four hours** at midnight, 4 a.m., 8 a.m., noon, 4 p.m. and 8 p.m. Pacific. Scans and the website depend on the Mac being awake, online and signed in. GPU Watch never places orders.
 
 ## Install on a Mac
 
@@ -14,6 +16,20 @@ tail -f watch.log
 After the first scan, open `latest.html`. Click a product name to check current retailer inventory. Expand **Coverage notes** for blocked sites and ambiguous stock. An unavailable page leaves availability unknown.
 
 For optional desktop banners, install Homebrew's `terminal-notifier` and grant it access to Notifications. If permission is off, scans and reports continue. A separate ChatGPT task, if configured, runs independently. The program does not use a ChatGPT or email account.
+
+## Host the dashboard on macOS
+
+Each scan writes a separate `latest.public.html` snapshot. Publishing is optional. To run the read-only local web service after installing the monitor, use the same virtual environment.
+
+```sh
+.venv/bin/python -m pip install -r requirements-web.txt
+.venv/bin/python web_service.py install
+curl -fsSI http://127.0.0.1:8767/
+```
+
+The service listens on loopback and serves only the public snapshot at `/` and `/index.html`. It returns HTTP 503 until the first snapshot is ready. Each new snapshot replaces the previous one atomically. If rendering fails, the last complete page stays available. The dashboard warns when a scan is over five hours old.
+
+For public HTTPS, route a hostname through a reverse proxy such as Cloudflare Tunnel to `http://127.0.0.1:8767`. Keep tunnel credentials and DNS configuration outside the repository. The service excludes the local report, workstation settings, postal code, raw errors and history. Never serve the checkout as a directory.
 
 ## What qualifies
 
@@ -59,9 +75,12 @@ Reference bandwidth comes from the manufacturers' specifications for [GeForce](h
 | --- | --- |
 | `.venv/bin/python watch.py --no-notify` | Refresh the report without a banner |
 | `.venv/bin/python -m unittest -v` | Run the parser, browser, policy and notification tests |
-| `.venv/bin/python schedule.py daily` | Install or restore the 8 a.m. job and run once |
+| `.venv/bin/python schedule.py four-hour` | Restore the default schedule every four hours from local midnight and run once |
+| `.venv/bin/python schedule.py daily` | Switch the same job to 8 a.m. local time |
 | `.venv/bin/python schedule.py fast` | Switch the same job to 15-minute checks |
 | `.venv/bin/python schedule.py stop` | Unload the job and keep the history |
 | `launchctl print gui/$(id -u)/local.blackwell.gpuwatch` | Inspect the current schedule and last exit code |
+| `launchctl print gui/$(id -u)/local.blackwell.gpuwatch.web` | Check the dashboard service |
+| `.venv/bin/python web_service.py stop` | Remove the dashboard service and keep the scanner running |
 
-Local files include `latest.html`, `latest.json`, `history.jsonl`, `observed.json`, `alerted.json`, `watch.log` and `errors.log`. They are excluded from Git. History grows by one line per scan. Stop the job before moving the checkout and reinstall it from the new path.
+Local files include `latest.html`, `latest.public.html`, `latest.json`, `history.jsonl`, `observed.json`, `alerted.json`, `watch.log` and `errors.log`. They are excluded from Git. History grows by one line per scan. Stop both jobs before moving the checkout and reinstall them from the new path.

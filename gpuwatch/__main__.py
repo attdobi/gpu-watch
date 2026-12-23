@@ -80,6 +80,7 @@ def notify(binary, deals, target):
 
 
 def check(folder, alerts):
+    from .public import render as public_report
     from .report import render
     history = folder / "alerted.json"
     previous = json.loads(history.read_text()) if history.exists() else {}
@@ -112,6 +113,13 @@ def check(folder, alerts):
     with (folder / "history.jsonl").open("a", encoding="utf-8") as log:
         log.write(json.dumps(record, allow_nan=False) + "\n")
     save(seen, json.dumps(snapshot, indent=2))
+    published = True
+    try:
+        save(folder / "latest.public.html", public_report(record))
+    except Exception as error:
+        # Keep serving the last complete page. A rendering error must not suppress alerts.
+        print(f"Public snapshot failed: {error}", file=sys.stderr)
+        published = False
     deals = [r for r in offers if r["fresh"]]
     print(f"{timestamp}  {len(offers)} matched listings, {len(deals)} new or reduced")
     for row in deals:
@@ -129,7 +137,7 @@ def check(folder, alerts):
                 print(f"Notification failed. Will retry next run. {error}", file=sys.stderr)
                 return 3
         save(history, json.dumps(updated, indent=2))
-    return 0
+    return 0 if published else 4
 
 
 def main():

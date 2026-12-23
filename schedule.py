@@ -15,6 +15,11 @@ WATCH = ROOT / "watch.py"
 PLIST = Path.home() / "Library/LaunchAgents" / f"{LABEL}.plist"
 DOMAIN = f"gui/{os.getuid()}"
 SERVICE = f"{DOMAIN}/{LABEL}"
+CADENCES = {
+    "four-hour": "every four hours from midnight local time",
+    "daily": "daily at 08:00 local time",
+    "fast": "every 15 minutes",
+}
 
 
 def configuration(mode):
@@ -28,6 +33,8 @@ def configuration(mode):
     }
     if mode == "fast":
         job["StartInterval"] = 900
+    elif mode == "four-hour":
+        job["StartCalendarInterval"] = [{"Hour": hour, "Minute": 0} for hour in range(0, 24, 4)]
     elif mode == "daily":
         job["StartCalendarInterval"] = {"Hour": 8, "Minute": 0}
     else:
@@ -105,13 +112,13 @@ def configure(mode):
     # Without -k a running scan is left alone.
     launchctl("kickstart", SERVICE)
     launchctl("print", SERVICE)
-    cadence = "every 15 minutes" if mode == "fast" else "daily at 08:00 local time"
-    print(f"GPU Watch scheduled {cadence}. Immediate scan requested. See watch.log and errors.log.")
+    print(f"GPU Watch scheduled {CADENCES[mode]}. Immediate scan requested. See watch.log and errors.log.")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", nargs="?", default="daily", choices=("daily", "fast", "stop"))
+    parser.add_argument("mode", nargs="?", default="four-hour", choices=(*CADENCES, "stop"),
+                        help="Select a schedule (default: %(default)s) or stop the job.")
     args = parser.parse_args()
     if sys.platform != "darwin" or os.getuid() == 0:
         parser.error("Run on macOS as your signed-in user without sudo.")

@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c3031">
+<meta name="description" content="Compare RTX 5090, RTX PRO Blackwell and Mac Studio prices, memory and availability. Updated every four hours for the San Francisco Bay Area.">
+<title>GPU Watch · Bay Area prices and availability</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23103535'/%3E%3Cpath d='M5 22L13 14L17 18L27 8' fill='none' stroke='%2396f0c8' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#102d31;--dim:#566c70;--hair:#d9e4e2;--green:#086648;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:#f5f8f7;font-variant-numeric:tabular-nums}
+body,h1,h2,p,ul{margin:0}
+a{color:inherit;text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:3px}
+:focus-visible{outline:3px solid #26ad83;outline-offset:-3px}
+main,nav,.headline,footer{width:min(1100px,92%);margin:auto}
+header{background:#0c3031;color:white}
+nav,.brand,.actions,.stamp,.tools,.stats,.foot,.switch,.filters{display:flex;align-items:center}
+nav,.tools,.foot{justify-content:space-between}
+nav{min-height:76px;border-bottom:1px solid #ffffff24}
+.brand{gap:10px;font-weight:720;font-size:23px;letter-spacing:-.8px}
+.actions{gap:20px;color:#d6e9e5;font-size:13px}
+.actions a{display:flex;align-items:center;gap:6px}
+.actions svg{width:18px;height:18px}
+.stamp{gap:8px}
+.stamp:before{content:"";height:7px;width:7px;background:#84efbe;border-radius:50%;box-shadow:0 0 0 4px #94ecc516}
+.stale .stamp:before{background:#ffc27e}
+.headline{position:relative;isolation:isolate;overflow:hidden;padding:37px 0 35px}
+.eyebrow, .labels{font-weight:650;letter-spacing:.1em;text-transform:uppercase;font-size:11px}
+.eyebrow{color:#a0edcf;display:flex;align-items:center;gap:7px;letter-spacing:.13em}
+h1{font-size:clamp(32px,4.2vw,51px);line-height:1.08;letter-spacing:-.045em;margin:12px 0 10px;max-width:68%}
+#lead{max-width:min(62%,590px);font-size:16px;color:#d1e4e2}
+.art{position:absolute;right:-1%;top:0;width:39%;height:100%;z-index:-1}
+.stats{gap:0;margin-top:25px}
+.stats div{display:flex;align-items:baseline;gap:7px;color:#c8dcda;font-size:14px;line-height:1}
+.stats div+div{margin-left:20px;padding-left:20px;border-left:1px solid #ffffff38}
+.stats b{color:#b2f5d8;font-size:23px;letter-spacing:-.04em}
+main{padding:32px 0 18px}
+h2{font-size:25px;letter-spacing:-.04em}
+.tools{margin:0 0 17px;gap:12px;flex-wrap:wrap}
+.controls{display:flex;align-items:center;gap:18px}
+.filters{background:#e5edeb;padding:4px;border-radius:10px;gap:2px}
+button{background:transparent;cursor:pointer;border:0;border-radius:7px;padding:8px 14px;font:inherit;color:var(--dim);font-size:13px;line-height:1.2;font-weight:600}
+button[aria-pressed="true"]{background:white;color:var(--ink);box-shadow:0 1px 3px #17343121}
+button:hover{color:#005b41}
+.switch{gap:8px;font-size:13px;font-weight:550;cursor:pointer}
+input{appearance:none;background:#bdccc8;width:32px;height:19px;border-radius:20px;padding:3px;margin:0;cursor:pointer}
+input:checked{background:#158063}
+input:before{content:"";display:block;width:13px;height:13px;background:white;border-radius:50%}
+input:checked:before{transform:translateX(13px)}
+input:focus-visible{outline-offset:2px}
+.list{background:white;border:1px solid var(--hair);border-radius:16px;box-shadow:0 3px 9px #0a373004;overflow:hidden}
+.line{display:grid;grid-template-columns:minmax(260px,1.7fr) minmax(126px,.83fr) minmax(120px,.75fr) minmax(140px,.8fr) 20px;gap:15px;padding:18px 24px;align-items:center}
+.labels{background:#ebf1ef;color:#486460;padding-block:12px}
+.entry{border-top:1px solid #e2ebe9}
+.entry[open] summary{background:#f3faf7}
+summary{list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary:hover{background:#f6fbfa}
+.id b{font-size:17px;letter-spacing:-.02em}
+.count{margin-left:10px;color:#5f7474;font-size:12px;white-space:nowrap}
+.sub{display:block;color:var(--dim);font-size:13px;line-height:1.45;font-weight:400;margin-top:3px;letter-spacing:0}
+.cost,.goal{letter-spacing:-.02em;font-size:17px;font-weight:650}
+.goal{font-weight:550;font-size:15px}
+.badge{justify-self:start;display:inline-flex;border-radius:6px;padding:5px 10px;background:#f0f3f4;color:#506269;font-size:12px;font-weight:600}
+.badge.pass{color:#84531c;background:#fff1da}
+.badge.hot{color:#fff;background:#c04214}
+.badge.good{color:#006642;background:#d3f6e6}
+.toggle{height:9px;width:9px;border-right:1.8px solid #437069;border-bottom:1.8px solid #437069;transform:rotate(45deg);justify-self:center;margin-bottom:4px}
+[open] .toggle{transform:rotate(225deg);margin:4px 0 0}
+.blank .line{background:#fbfcfc;color:#4f6568}
+ul{padding:0 24px;background:#fbfdfc;list-style:none}
+li{display:grid;grid-template-columns:1fr max-content;gap:30px;padding:17px 12px;border-top:1px solid #e2ebe9;align-items:center}
+li a{font-size:14px;font-weight:560;overflow-wrap:anywhere}
+li a svg{height:13px;color:#13785a;vertical-align:middle}
+li .cost{text-align:right;font-size:15px}
+.shop{font-size:13px;color:var(--dim);margin-bottom:3px}
+.check{color:var(--green);margin-left:10px;font-weight:650}
+.hint,.note,footer{font-size:13px;color:var(--dim)}
+.hint{margin:13px 3px 25px}
+.note{background:#eaf1ef;padding:16px 20px;border-radius:12px}
+.note p+p{margin-top:5px}
+.note b{color:#284949}
+#empty{padding:30px 16px;text-align:center;font-size:15px}
+[hidden]{display:none!important}
+footer{border-top:1px solid var(--hair);padding:20px 0 32px}
+.foot{gap:14px;flex-wrap:wrap}
+footer a{font-weight:600;color:#226552}
+@media(max-width:900px){
+.line{grid-template-columns:1.6fr .8fr .8fr 133px 14px;padding:15px 16px;gap:10px}
+.count{display:none}.id b{font-size:16px}.sub{font-size:12px}
+}
+@media(max-width:740px){
+nav{min-height:66px}.brand{font-size:20px;gap:7px}.brand svg{width:28px}
+.actions a,.art,.labels{display:none}.stamp{font-size:11px;line-height:1.5;text-align:right}.stamp time{max-width:110px;text-wrap:balance}.stamp:before{display:none}
+.headline{padding:25px 0}.eyebrow{font-size:10px}h1,#lead{max-width:none}#lead{font-size:14px}
+.stats{margin-top:20px}.stats div{font-size:12px;gap:5px}.stats b{font-size:20px}.stats div+div{padding-left:12px;margin-left:12px}
+main{padding:23px 0}h2{font-size:22px}.tools{gap:10px}.controls{gap:10px;flex-wrap:wrap;width:100%;justify-content:space-between}
+button{font-size:12px;padding:8px 10px}.switch{font-size:12px}.filters{padding:3px}
+.line{grid-template-columns:minmax(0,1.15fr) minmax(0,.9fr) minmax(0,1fr) 14px;gap:11px 5px;padding:17px 14px}
+.id{grid-column:1/-2;grid-row:1}.id b{font-size:17px}.count{display:inline;font-size:11px}
+.toggle{grid-column:4;grid-row:1}.badge{grid-column:3/5;grid-row:2;justify-self:end;text-align:center;font-size:11px;padding:5px 7px}
+.goal,.cost{font-size:15px}.goal:before{content:"Target ";font-size:11px;color:#5c706a;display:block}.goal .sub{display:none}
+.entry:first-of-type{border-top:0}
+li{display:block;padding:14px 0}ul{padding:0 15px}li .cost{text-align:left;margin-top:6px;display:flex;gap:10px;align-items:baseline}
+.note{padding:14px}.hint{margin-bottom:18px}
+}
+@media(max-width:430px){.controls{display:contents}.tools h2{order:1}.tools label{order:2}.filters{order:3;width:100%}.filters button{flex:auto}}
+</style>
+</head>
+<body>
+<header>
+<nav><a class="brand" href="/">
+<svg width="34" height="34" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+<rect width="32" height="32" rx="8" fill="#a3edca"/><path d="M10 5v4m6-4v4m6-4v4M5 10h4m-4 6h4m-4 6h4m14-12h4m-4 6h4m-4 6h4M10 23v4m6-4v4m6-4v4" stroke="#103c35" stroke-width="2"/><rect x="8" y="8" width="16" height="16" rx="2" stroke="#103c35" stroke-width="2"/><path d="m11 18 3-4 3 3 4-5" stroke="#103c35" stroke-width="2"/></svg>
+GPU Watch</a><div class="actions">
+<span class="stamp"><time id="checked" datetime="{{iso}}" data-next="{{next}}">{{time}}</time></span>
+<a href="https://github.com/attdobi/gpu-watch" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div></nav>
+<div class="headline">
+<div class="eyebrow">Bay Area &nbsp; / &nbsp; Price &amp; stock tracker</div>
+<h1>{{heading}}</h1>
+<p id="lead">{{message}}</p>
+<div class="stats"><div><b>{{listings}}</b> listings</div><div><b>{{verified}}</b> verified</div><div><b>{{deals}}</b> at target</div></div>
+<svg class="art" viewBox="0 0 430 265" fill="none" aria-hidden="true">
+<defs>
+<pattern id="pins" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="#a2e7cf" opacity=".26"/></pattern>
+<pattern id="edge" width="5" height="10" patternUnits="userSpaceOnUse"><path stroke="#82ceb2" stroke-width="3" d="M2 0v10"/></pattern>
+<path id="blade" d="M-8 -12Q-29 -32 -9 -49Q-6 -24 10 -12Q0 -15 -8 -12Z" fill="#8adfb9" fill-opacity=".16" stroke="#8cdaba" stroke-width="1.1"/>
+<g id="fan"><circle r="56" stroke="#6bb299" stroke-width="1.2"/><circle r="51" stroke="#6bb299" stroke-dasharray="2 4"/>
+<use href="#blade"/><use href="#blade" transform="rotate(40)"/><use href="#blade" transform="rotate(80)"/><use href="#blade" transform="rotate(120)"/><use href="#blade" transform="rotate(160)"/><use href="#blade" transform="rotate(200)"/><use href="#blade" transform="rotate(240)"/><use href="#blade" transform="rotate(280)"/><use href="#blade" transform="rotate(320)"/>
+<circle r="14" stroke="#a3e8ca" stroke-width="1.5"/><circle r="8" fill="#74c7a4" fill-opacity=".45"/></g>
+</defs>
+<rect x="34" width="390" height="265" fill="url(#pins)"/>
+<g transform="translate(71 85) skewY(-10) scale(1 .95)" stroke-linejoin="round">
+<path d="M-15 -20H9L28 -2H310L324 12V134L307 153H16L0 139V0Z" stroke="#609f90" fill="#17413e"/>
+<path d="M20 148V163H59V152H65V163H210V150" fill="url(#edge)"/>
+<path d="M0 0L15 14H298L310 26V143M298 14L310 -2M17 14V179M310 26L324 12" stroke="#8bd6b9"/>
+<path d="M18 17H292L308 30V136L297 149H18Z" fill="#123937" stroke="#a3e8ca" stroke-width="1.6"/>
+<use href="#fan" x="91" y="83"/><use href="#fan" x="231" y="83"/>
+<path d="M123 26H198M123 139H198M39 25H26V39M283 139H298V125" stroke="#80c69f" stroke-width="2"/>
+<path d="M149 89L157 81L163 87L174 75" stroke="#a9f3c6" stroke-width="3"/>
+<path d="M-21 -19H0V160M6 33V58M6 65V90M6 97V122" stroke="#79bcab" stroke-width="3"/>
+</g></svg>
+</div></header>
+<main>
+<div class="tools">
+<h2>Watchlist</h2>
+<div class="controls" hidden>
+<div class="filters" role="group" aria-label="Hardware">
+<button data-kind="all" aria-pressed="true">All</button>
+<button data-kind="geforce" aria-pressed="false">GeForce</button>
+<button data-kind="pro" aria-pressed="false">RTX PRO</button>
+<button data-kind="studio" aria-pressed="false">Mac Studio</button>
+</div>
+<label class="switch"><input id="verified" type="checkbox" role="switch">Verified only</label>
+</div>
+</div>
+<div class="list">
+<div class="line labels"><div>Hardware</div><div>Listed price</div><div>Target</div><div>Status</div></div>
+{{groups}}
+<p id="empty" hidden role="status">No matching offers. Try another filter.</p>
+</div>
+<p class="hint">Select a model for store links and pickup details. Verified listings appear first, then the lowest listed prices. Prices are in USD before tax.</p>
+<div class="note">
+<p><b>How we rank deals</b> · A verified RTX 5090 at $1,999 or less is Hot. RTX PRO targets scale with memory at the 96 GB price per GB. Pass means stock was verified but the price missed the target.</p>
+<p><b>Coverage</b> · Verified offers require a new item, confirmed stock and eligible pickup or shipping. {{coverage}} Check availability with the seller.</p>
+</div>
+</main>
+<footer><div class="foot"><span>GPU Watch · Scans every 4 hours, Pacific time</span><a href="https://github.com/attdobi/gpu-watch">Source on GitHub ↗</a></div></footer>
+<script>
+const controls = document.querySelector('.controls');
+const buttons = [...controls.querySelectorAll('button')];
+const toggle = document.querySelector('#verified');
+const groups = [...document.querySelectorAll('.entry')];
+let kind = 'all';
+function filter() {
+  buttons.forEach(button => button.setAttribute('aria-pressed', button.dataset.kind === kind));
+  for (const group of groups) {
+    const verified = Number(group.dataset.n);
+    group.hidden = (kind !== 'all' && kind !== group.dataset.kind) || (toggle.checked && !verified);
+    const rows = group.querySelectorAll('li');
+    for (const row of rows) row.hidden = toggle.checked && row.dataset.verified !== '1';
+    const count = toggle.checked ? verified : rows.length;
+    if (rows.length) group.querySelector('.count').textContent = count + (count === 1 ? ' listing' : ' listings');
+  }
+  document.querySelector('#empty').hidden = groups.some(group => !group.hidden);
+}
+for (const button of buttons) button.addEventListener('click', () => { kind = button.dataset.kind; filter(); });
+toggle.addEventListener('change', filter);
+controls.hidden = false;
+filter();
+const checked = document.querySelector('#checked');
+const scanned = Date.parse(checked.dateTime);
+function checkAge() {
+  if (Date.now() - scanned < 5 * 3600000) return;
+  document.body.classList.add('stale');
+  document.querySelector('h1').textContent = 'Past price snapshot';
+  document.querySelector('#lead').textContent = 'The latest check is overdue. Verify current stock and prices with the store.';
+}
+checkAge();
+// Give the scanner three minutes to finish. Back off if the last check is overdue.
+if (location.protocol === 'https:' || location.protocol === 'http:') {
+  const delay = Date.parse(checked.dataset.next) + 3 * 60000 - Date.now();
+  const refreshAt = Date.now() + (delay > 0 ? delay : 15 * 60000);
+  function refresh() {
+    checkAge();
+    if (!document.hidden && navigator.onLine && Date.now() >= refreshAt) location.reload();
+  }
+  setInterval(refresh, 60000);
+  document.addEventListener('visibilitychange', refresh);
+  window.addEventListener('online', refresh);
+}
+</script>
+</body></html>

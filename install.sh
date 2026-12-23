@@ -14,4 +14,4 @@ fi
 .venv/bin/python -m pip install 'playwright>=1.50,<2'
 .venv/bin/python -m playwright install chromium
 .venv/bin/python -m unittest discover -v
-.venv/bin/python schedule.py daily
+.venv/bin/python schedule.py
