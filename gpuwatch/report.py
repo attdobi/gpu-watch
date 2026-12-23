@@ -3,6 +3,8 @@ from datetime import datetime
 from html import escape
 from urllib.parse import urlsplit
 
+from .value import GPU_SPECS, MSRP_5090, value_limit
+
 
 def _text(value):
     return escape(str(value), quote=True)
@@ -29,14 +31,34 @@ def _item(offer, eligible):
         safe = False
     if safe:
         title = f'<a href="{_text(url)}" target="_blank" rel="noopener noreferrer">{title} <span aria-hidden="true">↗</span></a>'
-    if eligible:
+    value = offer.get("value") if eligible else None
+    badge = ""
+    if value:
+        status = value["tier"]
+        badge = {"Hot": "hot", "Pass": "pass", "Above MSRP": "watch"}.get(status, "target")
+    elif eligible:
         status = "New or reduced" if offer.get("fresh") else "Qualifies"
     else:
         status = offer.get("reason") or "Unverified"
     proof = offer.get("delivery") if eligible else None
     detail = f'<div class="delivery">{_text(proof)}</div>' if proof else ""
+    reference = offer.get("reference_gb_s")
+    listed = offer.get("bandwidth_gb_s")
+    if reference or listed:
+        label = "Peak memory bandwidth" if reference else "Seller memory bandwidth"
+        extra = f' · Seller lists {listed:,g} GB/s' if reference and listed and listed != reference else ""
+        detail += f'<div class="delivery">{label} · {reference or listed:,g} GB/s{extra}</div>'
+    if value:
+        delta = value["replace_both_delta_gb"]
+        change = f"{delta:+d} GB" if delta else "same total VRAM"
+        detail += (f'<div class="delivery">${value["usd_per_gb"]:,.2f}/GB · '
+                   f'{change} replacing both · {value["with_one_gb"]} GB keeping one</div>')
+        if status in ("Pass", "Above MSRP") and offer["price"] > value["target_usd"]:
+            detail += f'<div class="delivery">${offer["price"] - value["target_usd"]:,.2f} above target</div>'
+        if offer.get("fresh"):
+            detail += '<div class="delivery">New or reduced</div>'
     price = f'${offer["price"]:,.2f}'
-    return f"""<li class="listing">
+    return f"""<li class="listing {badge}">
         <div class="product"><div class="seller">{_text(offer.get("seller") or "Seller unknown")}</div>
         <div class="name">{title}</div>{detail}</div>
         <div class="price">{price}</div>
@@ -45,6 +67,8 @@ def _item(offer, eligible):
 
 
 def _group(offers, eligible):
+    if eligible and any("value" in row for row in offers):
+        return '<ul class="ranked">' + "".join(_item(row, True) for row in offers) + '</ul>'
     grouped = {}
     for offer in offers:
         grouped.setdefault(offer.get("model") or "Other listings", []).append(offer)
@@ -55,27 +79,70 @@ def _group(offers, eligible):
     return "".join(sections)
 
 
+def _comparison(workstation):
+    each = workstation["gb_each"]
+    layout = workstation.get("slot_layout")
+    slots = f'<p>Reported slots · {_text(layout)} · Simultaneous lane widths unverified</p>' if layout else ""
+    speed = workstation.get("peak_gb_s")
+    baseline = f' · {_text(speed)} GB/s per card' if speed else ""
+    rows = ""
+    for name, gb, peak in GPU_SPECS:
+        rows += (f'<tr><th scope="row">{name}<span>{peak:,} GB/s</span></th><td>{gb} GB</td><td>{gb + each} GB</td>'
+                 f'<td>{gb + 2 * each} GB</td><td>${value_limit(gb):,.0f}</td></tr>')
+    return f"""<section class="compare"><h2>Upgrade paths</h2>
+    <p>Current setup · 2 × {_text(workstation["card"])} · {each} GB each · {each * 2} GB combined{baseline}</p>{slots}
+    <div class="matrix"><table><thead><tr><th>New GPU</th><th>Alone</th><th>Keep one</th>
+    <th>Keep both*</th><th>Target</th></tr></thead><tbody>{rows}</tbody></table></div>
+    <p><strong>Hot</strong> means a verified RTX 5090 at or below its ${MSRP_5090:,} US MSRP.
+    PRO targets use the same cost per GB as the 96 GB budget. A <strong>Pass</strong> stays visible without an alert.</p>
+    <p>*Keeping both requires a third usable slot, clearance, cooling and power. Memory stays separate on each card.
+    GB/s shows peak on-card bandwidth. PCIe speed affects transfers between devices.</p>
+    <div class="workloads">
+    <div><strong>One large model</strong><p>Use the largest card first. Leave room for context.
+    Split layers only if needed, preferably over the fastest links.</p></div>
+    <div><strong>Three independent models</strong><p>Fit each model to its own GPU. A card on x8 can
+    run a separate model with little traffic between GPUs.</p></div></div></section>"""
+
+
 def render(data: dict) -> str:
-    deals, observations = [], []
+    deals, passes, observations = [], [], []
     for item in data["offers"]:
         eligible = (item.get("reason") == "" and item.get("in_stock") is True
                     and item.get("stock_known", True) is True and bool(item.get("delivery")))
-        (deals if eligible else observations).append(item)
+        if not eligible:
+            observations.append(item)
+        elif item.get("value", {}).get("tier") == "Pass":
+            passes.append(item)
+        else:
+            deals.append(item)
     issues = data["issues"]
     notes = ""
     if issues:
         messages = "".join(f"<li>{_text(line)}</li>" for line in issues)
         notes = f"""<details><summary>Coverage notes ({len(issues)})</summary>
             <p>Some prices or availability could not be verified.</p><ul>{messages}</ul></details>"""
-    if deals:
+    if deals and deals[0].get("value", {}).get("tier") == "Hot":
+        headline = "Hot · RTX 5090 at MSRP or less"
+        description = "Verified stock and fulfillment. Confirm the pre-tax price before ordering."
+    elif deals and all(row.get("value", {}).get("tier") == "Above MSRP" for row in deals):
+        headline = "RTX 5090 above MSRP"
+        count = f'{len(deals)} qualifying {"offer" if len(deals) == 1 else "offers"}'
+        description = f"{count} within your alert limit. Wait for ${MSRP_5090:,} or less for a Hot deal."
+    elif deals:
         headline = f'{len(deals)} qualifying {"offer" if len(deals) == 1 else "offers"}'
         description = "Verified listings within your pre-tax limits. Check the final price and delivery with the seller."
+    elif passes:
+        headline = "Wait for a better price"
+        description = "The verified stock below is poor value for your workstation. No deal alert."
     elif observations:
         headline = "No verified deals"
         description = "The listings below did not pass every check for an alert."
     else:
         headline = "No listings to display"
         description = "This check returned no matching prices. Retailer availability remains unconfirmed."
+    description_pass = "<h3>For comparison only</h3>" if passes and deals else ""
+    description_pass += _group(passes, True)
+    comparison = _comparison(data["workstation"]) if data.get("workstation") else ""
     secondary = ""
     if observations:
         secondary = f"""<section><h2>Price observations <span>{len(observations)}</span></h2>
@@ -92,8 +159,8 @@ def render(data: dict) -> str:
 <rect x="8" y="8" width="16" height="16" rx="2" stroke="#163d38" stroke-width="2"/>
 <path d="m11 17 3-3 3 3 4-5" stroke="#163d38" stroke-width="2"/></svg>GPU Watch</div>
 <div class="time">Daily report <time>{_timestamp(data["timestamp"])}</time></div></div></header>
-<main><section class="eligible"><h1>{headline}</h1><p>{description}</p>
-{_group(deals, True)}</section>{notes}{secondary}
+<main><section class="eligible"><div class="eyebrow">Best value today</div><h1>{headline}</h1><p>{description}</p>
+{_group(deals, True)}{description_pass}</section>{comparison}{notes}{secondary}
 <footer>GPU Watch · Mac mini · Snapshot at check time</footer></main></body></html>"""
 
 
@@ -132,6 +199,24 @@ a:hover{text-decoration:underline}
 .price{text-align:right;font-weight:650;font-size:18px;font-variant-numeric:tabular-nums;letter-spacing:-.015em}
 .status{font-size:13px;color:#53636a;text-align:right;line-height:1.45}
 .eligible .status{color:#065b40;background:#dbf6e8;border-radius:5px;padding:5px 8px;font-weight:650;justify-self:end}
+.eligible .ranked{margin-top:16px;border-color:#d7e2df}
+.eligible .hot{box-shadow:inset 4px 0 #de5821}
+.hot .status{color:#fff;background:#b63b0a}
+.eligible .pass,.eligible .watch{box-shadow:inset 4px 0 #a2adb2}
+.pass .status,.watch .status{background:#edf0f2;color:#455661}
+.compare p{font-size:14px}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#426560;margin-bottom:9px}
+.workloads{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+.workloads div{background:#e7efee;border-radius:10px;padding:16px 18px;font-size:15px}
+.workloads p{margin-top:5px}
+.matrix{background:white;border-radius:12px;border:1px solid #d7e2df;overflow:auto;margin:15px 0}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+td,th{padding:11px 18px;text-align:right}
+th:first-child{text-align:left}
+thead{background:#e5eeec;color:#375852;font-size:13px}
+tbody tr+tr{border-top:1px solid #e3eaea}
+th span{display:block;font-size:12px;font-weight:450;color:#546b6f;margin-top:2px}
+td:last-child{font-weight:650}
 details{background:#fff7e8;color:#6c4812;border:1px solid #eadabc;border-radius:10px;padding:14px 18px;font-size:14px}
 summary{font-weight:650;cursor:pointer}
 details p{color:inherit}
@@ -139,6 +224,10 @@ details ul{padding:8px 0 0 20px;line-height:1.5}
 details li+li{margin-top:5px}
 footer{padding:20px 0 32px;border-top:1px solid #d4dfdd;font-size:13px;color:#52636b}
 @media(max-width:740px){
+.workloads{grid-template-columns:1fr}
+td,th{padding:10px 3px;font-size:12px}
+th:first-child{padding-left:8px}
+td:last-child,th:last-child{padding-right:8px}
 .bar{display:block;padding:17px 0}
 .time{text-align:left;margin-top:10px}
 time{display:inline;margin-left:5px;font-size:12px}

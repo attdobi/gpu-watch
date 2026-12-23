@@ -12,8 +12,9 @@ import sys
 from urllib.request import Request, urlopen
 
 from . import amazon, apple, nvidia, stores
-from .config import CONFIG, ROOT
+from .config import CONFIG, ROOT, WORKSTATION
 from .policy import classify, changes
+from .value import rank
 
 SOURCES = (stores, apple, nvidia, amazon)
 
@@ -68,7 +69,10 @@ def notification_status():
 
 def notify(binary, deals, target):
     first = deals[0]
-    title = "GPU Watch · " + (first["model"] if len(deals) == 1 else f"{len(deals)} new offers")
+    tier = first.get("value", {}).get("tier")
+    title = f"GPU Watch · {tier} · {first['model']}" if tier else "GPU Watch · " + first["model"]
+    if len(deals) > 1:
+        title += f" +{len(deals) - 1}"
     line = f"${first['price']:,.2f} at {first['seller']} · {first['delivery']}"
     link = first["url"] if len(deals) == 1 else target.as_uri()
     subprocess.run([binary, "-title", title, "-message", line, "-group", "gpu-watch",
@@ -80,6 +84,7 @@ def check(folder, alerts):
     history = folder / "alerted.json"
     previous = json.loads(history.read_text()) if history.exists() else {}
     offers, issues = collect()
+    offers = rank(offers, WORKSTATION)
     seen = folder / "observed.json"
     observed = json.loads(seen.read_text()) if seen.exists() else {}
     updated = changes(offers, previous)
@@ -92,7 +97,7 @@ def check(folder, alerts):
             issues.append(message)
             print(message, flush=True)
     timestamp = dt.datetime.now().astimezone().isoformat(timespec="seconds")
-    data = dict(timestamp=timestamp, offers=offers, issues=issues)
+    data = dict(timestamp=timestamp, offers=offers, issues=issues, workstation=WORKSTATION)
     listings = []
     for row in offers:
         status = "unknown" if not row["stock_known"] else "available" if row["in_stock"] else "unavailable"
@@ -110,7 +115,8 @@ def check(folder, alerts):
     deals = [r for r in offers if r["fresh"]]
     print(f"{timestamp}  {len(offers)} matched listings, {len(deals)} new or reduced")
     for row in deals:
-        print(f"{row['model']}  ${row['price']:,.2f}  {row['seller']}  {row['delivery']}\n{row['url']}")
+        tier = row.get("value", {}).get("tier", "")
+        print(f"{row['model']}  {tier}  ${row['price']:,.2f}  {row['seller']}  {row['delivery']}\n{row['url']}")
     print(report, flush=True)
     if not offers and issues:
         print("No verified product data. Check source errors in the report.", file=sys.stderr)

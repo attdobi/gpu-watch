@@ -26,7 +26,9 @@ def memory(title):
 
 def model_for(title):
     title = " ".join(title.lower().replace("™", "").replace("®", "").split())
-    if BAD.search(title):
+    if BAD.search(title) or re.search(r"\b(?:box only|empty box|gaming desktop|cable|riser)\b", title):
+        return None
+    if len(set(re.findall(r"\brtx[ -]*(?:pro[ -]*)?(\d{4})\b", title))) > 1:
         return None
     sizes = {int(x) for x in re.findall(r"\b(\d+)\s*gb?\b", title)}
     if "mac studio" in title and re.search(r"\b8\s*tb\b", title):
@@ -46,7 +48,7 @@ def model_for(title):
 
 
 def reason(row):
-    if not row["stock_known"]:
+    if row["stock_known"] is not True or type(row["in_stock"]) is not bool:
         return "Stock unverified"
     if not row["in_stock"]:
         return "Unavailable"
@@ -74,7 +76,7 @@ def classify(rows):
         except ValueError:
             continue
         if (not model or url.scheme != "https" or not url.hostname or url.username or
-                not isinstance(price, (int, float)) or not math.isfinite(price) or price <= 0):
+                type(price) not in (int, float) or not math.isfinite(price) or price <= 0):
             continue
         row = dict(listing, model=model, gb=memory(listing["title"]), fresh=False, stock_known=listing.get("stock_known", True))
         row["reason"] = reason(row)
@@ -87,9 +89,10 @@ def changes(rows, history):
     updated = history.copy()
     for row in rows:
         key = row["url"]
-        if row["stock_known"] and not row["in_stock"]:
+        if row["stock_known"] is True and row["in_stock"] is False:
             updated.pop(key, None)
-        if row["reason"]:
+        if row["reason"] or row.get("value", {}).get("tier") == "Pass":
+            row["fresh"] = False
             continue
         last = history.get(key)
         row["fresh"] = last is None or row["price"] < last

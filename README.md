@@ -24,9 +24,27 @@ For optional desktop banners, install Homebrew's `terminal-notifier` and grant i
 | Mac Studio M5 Ultra | 256 GB with 64 or 80 GPU cores, or 512 GB with 80 GPU cores, all with 8 TB storage | $25,000 |
 | Mac Studio M7 Ultra | Watch for retail configurations with 8 TB storage | $25,000 |
 
-Prices at the limit qualify. The report ranks qualifying listings by memory, then by price. Above-limit and unverified prices appear separately. The monitor checks for a new item, exact configuration, positive stock evidence and eligible fulfillment. It suppresses repeated alerts, remembers offers through failed checks and resets availability after a confirmed sellout.
+Prices at the limit qualify. By default the report sorts by memory, then price. Above-limit and unverified prices appear separately. The monitor checks for a new item, exact configuration, positive stock evidence and eligible fulfillment. It suppresses repeated alerts, remembers offers through failed checks and resets availability after a confirmed sellout.
 
 Change price limits in `settings.json`. To check explicit postal-code matches, add an ignored `settings.local.json` file with a five-digit string in the `postal_code` field. Without it, only confirmed pickup locations qualify. General US shipping claims do not establish delivery.
+
+## Optional workstation comparison
+
+For two matching graphics cards, add a `workstation` object to the ignored `settings.local.json`. Preserve any existing postal code. Set `card` to the model name and `gb_each` to the memory per card in GB. Optional fields `slot_layout` and `peak_gb_s` describe the installed slots and peak memory bandwidth per card. The local report compares replacing one card, replacing both, and keeping both if a third fits. Multi-GPU totals require software that can distribute the work.
+
+The comparison ranks only verified offers. It uses pre-tax prices and a memory budget heuristic. It does not predict tokens per second or guarantee hardware compatibility.
+
+| Tier | Rule | New or reduced offer |
+| --- | --- | --- |
+| Hot | RTX 5090 at or below [NVIDIA’s US launch price](https://investor.nvidia.com/news/press-release-details/2025/NVIDIA-Blackwell-GeForce-RTX-50-Series-Opens-New-World-of-AI-Computer-Graphics/) of $1,999 | First alert priority |
+| 96 GB target | RTX PRO 6000 within the PRO limit | Alert |
+| Consider | Smaller PRO cards within the same price per GB, sorted by cost per GB | Alert |
+| Above MSRP | RTX 5090 over $1,999 through the configured maximum | Ordinary alert |
+| Pass | PRO cards over the proportional target or with no memory gain over one existing card | Report only |
+
+The default $10,000 PRO limit gives targets of $5,000 for 48 GB, $7,500 for 72 GB and $8,750 for 84 GB. Mac Studio configurations retain their own limits. The JSON history records the comparison under `value`.
+
+Reference bandwidth comes from the manufacturers' specifications for [GeForce](https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/), [RTX PRO 5000](https://www.nvidia.com/en-us/products/workstations/professional-desktop-gpus/rtx-pro-5000/), [5500](https://www.nvidia.com/en-us/products/workstations/professional-desktop-gpus/rtx-pro-5500/), [6000](https://www.nvidia.com/en-us/products/workstations/professional-desktop-gpus/rtx-pro-6000/), [Max-Q](https://www.nvidia.com/en-us/products/workstations/professional-desktop-gpus/rtx-pro-6000-max-q/) and [Mac Studio](https://www.apple.com/mac-studio/specs/). The report labels differing retailer figures separately.
 
 ## Retailer coverage
 
