@@ -1,31 +1,24 @@
-# GPU Watch | Sashimoto Mac mini
+# GPU Watch handoff
 
-## Start here
+Updated December 22, 2026. The project is installed on macOS. The release destination is [attdobi/gpu-watch](https://github.com/attdobi/gpu-watch), branch `main`. The latest request authorizes public visibility for this project. Keep personal settings, archives, runtime reports and logs outside version control.
 
-Continue this project on the paired Mac mini. The user wants a private, independent GitHub repository named gpu-watch and working local monitoring. Keep RUSH and GPM untouched. No purchases or automatic checkout.
+## Code and history
 
-As of December 22, 2026, the package includes the source, tests, Git history and a macOS installer. The cloud session could not reach the Mac. Local installation, live checks, notification delivery and GitHub publication remain unconfirmed. A separate ChatGPT task named “M7 Ultra and GPU alerts” is active daily at 8 AM Pacific. Keep it active and do not create another cloud task.
+The original ZIP contains a complete four-commit Git bundle ending at `56ddbba`. Its tracked files matched the extracted sources. The installed checkout preserves those commits. Revision `a11c026` integrates the Mac work, followed by this handoff update. Use `git log -1 --oneline` and `git ls-remote origin refs/heads/main` for the latest exact revision.
 
-## Install and verify
+- `watch.py` and `studio.py` retain the browser checks and reject ambiguous prices. The `gpuwatch` package adds retailer-specific checks, hardware filters, separate observation and notification histories and an HTML report.
+- `install.sh` and `schedule.py` manage a single per-user job. The earlier trial job was unloaded. The 15-minute mode is off.
+- `settings.json` preserves the original inclusive price limits. `.gitignore` excludes the optional local delivery settings and scan output. The [README](README.md) covers installation, operation, coverage and the full watchlist.
+- `tests/` complements the two original test files. All 35 tests passed on macOS, including the Chromium fixture, price limits, repeat suppression, missing stock, notification recovery and the daily schedule.
 
-1. Run `hostname`, `sw_vers`, `pwd` and `git status` as applicable. Confirm this is the intended Mac before changing anything. If this file arrived alone, locate gpu-watch.zip in Downloads or iCloud Drive, or request the archive from the user. Extract it into a temporary folder. Inspect setup.sh and install.sh.
-2. Use ~/Projects/gpu-watch on internal storage. For a fresh install, run `bash setup.sh` in the extracted directory with gpu-watch.bundle. It clones the bundled history, removes the temporary origin and runs install.sh. Requires Git and Python 3.10+. If the intended directory already exists, inspect it first. Preserve local changes. For an empty project folder clone the bundle into it, remove only the bundle origin and run `bash install.sh` there. For an existing checkout use its documented install path. Never overwrite an existing repo.
-3. In the installed project run `.venv/bin/python -m unittest -v`. Seven tests passed in Linux and the macOS browser test remains pending. Check the installed job with `launchctl print gui/$(id -u)/local.blackwell.gpuwatch`. Confirm the test notification arrived with the user. The installer starts an immediate scan and schedules daily checks at 8 AM local time. Leave the optional 15-minute mode off unless requested.
-4. Review latest.json, watch.log, errors.log and history.jsonl after the initial scan. Compare each retailer's results with live pages. Fix and retest price, stock, location and configuration parsing where needed. Report blocked or ambiguous checks as unknown. Do not count an empty result as confirmed absence. Confirm no duplicate local job. Local notifications may overlap with the independent cloud alerts.
-5. Check `git remote -v` and `gh auth status`. Verify the intended personal account and check for an existing gpu-watch repository. If absent and authenticated, use `gh repo create gpu-watch --private --source=. --remote=origin --push` from the installed checkout. If one exists, inspect history and privacy before linking it. Never force push. Keep credentials, logs, reports and the virtual environment out of Git. Verify HANDOFF.md exists on the remote default branch and report the private URL and commit.
-6. Report completed steps, tests, live coverage by retailer, outstanding errors and next scheduled run. Distinguish local results from cloud task status.
+## Live verification
 
-## Watchlist and priorities
+The installed job `local.blackwell.gpuwatch` runs `watch.py` with the project's virtual environment at 8 a.m. local time while the user is logged in. Two launchd runs completed. The second exited with code 0 and suppressed the unchanged qualifying offer. The first scheduled morning run is due December 23 at 8 a.m. Pacific. A separate cloud check remains enabled and independent.
 
-Prefer waiting for M7 Ultra. The user runs local models for privacy and has dual 24 GB RTX 3090s. Rank higher memory first. Compare price and memory bandwidth when available. All limits are inclusive USD before tax. Record above-limit listings without deal alerts.
+The December 22 afternoon scan recorded 36 listings. Central Computers showed one qualifying RTX PRO 5000 48 GB listing with Bay Area pickup. This was a point-in-time observation. Apple returned configuration prices without verified stock. Expercom showed unavailable configurations. ASUS and Tech-America returned product data without a qualifying offer. Amazon US, B&H, Best Buy, Micro Center and NVIDIA returned errors or timed out on the last check. Treat these as unknown. The report contains per-source notes.
 
-| Target | Required configuration | Limit |
-|---|---|---:|
-| GeForce RTX 5090 | Any brand, new standalone desktop, 32 GB | $4,000 |
-| RTX PRO Blackwell | 5000 48/72 GB, 5500 84 GB, 6000 Workstation or Max-Q 96 GB | $10,000 |
-| M5 Ultra Mac Studio | 8 TB SSD, 256 GB 64/80 GPU cores or 512 GB 80 GPU cores | $25,000 |
-| M7 Ultra Mac Studio | Prefer 768 GB or more and 8 TB SSD. Watch 1.5 TB retail availability | $25,000 |
+## Remaining checks
 
-The local script checks GPU listings from Central Computers, Micro Center, Best Buy, B&H and NVIDIA direct (5090 FE). Central branches are San Mateo, Newark/East Bay, Sunnyvale, Santa Clara and San Francisco. Require explicit Santa Clara stock for Micro Center. The Mac parser checks B&H and Expercom for Z1U500071, Z1U50009R and Z1U5000TM. Distinguish preorder and savings labels from available offers and actual prices.
-
-The separate cloud task covers M7 reporting, Apple and Amazon US as well. These are not implemented as local adapters. Treat M7 timing, bandwidth and memory claims as speculative until Apple confirms them. Add exact M7 configurations once announced. Avoid repeated alerts for unchanged offers.
+- macOS denied local notification authorization for terminal-notifier. Reports still run. Banner delivery requires permission under System Settings → Notifications. The separate cloud task has its own delivery settings.
+- Confirm the next scheduled run in `watch.log` and `history.jsonl`. Review any errors in `errors.log` and expand coverage notes in `latest.html`. A blocked page cannot establish absence of stock.
+- Keep M7 Ultra news separate from verified retail inventory. Add exact product identifiers as they become available. No purchases or automated checkout.
