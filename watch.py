@@ -1,11 +1,11 @@
 from studio import PAGES,EXPER,studio_extract
-import json,re,sys,subprocess,datetime
-from pathlib import Path
+import re
+import sys
 from urllib.parse import quote_plus,urlsplit
 from playwright.sync_api import sync_playwright
 
-ROOT=Path(__file__).resolve().parent
-CONFIG=json.loads((ROOT/'settings.json').read_text())
+from gpuwatch.config import CONFIG
+
 LIMIT=CONFIG['max_usd']
 STORES=['San Mateo','San Francisco','Sunnyvale','Santa Clara','East Bay']
 SOURCES={
@@ -30,7 +30,8 @@ def parse(site,name,body,url):
     current=re.search(r'our price\s*:?\s*(\$\s*[\d,.]+)',body,re.I)
     price_text=current[1] if current else re.sub(r'(?:save|savings|original price|was)\s*:?\s*\$\s*[\d,.]+','',body,flags=re.I)
     amounts=re.findall(r'\$\s*(\d{1,3},\d{3}|\d{4,5})(?:\.(\d\d))?(?![\d,])',price_text)
-    price=min([float(a.replace(',','')+'.'+(b or '00')) for a,b in amounts],default=None)
+    prices = {float(a.replace(',', '') + '.' + (b or '00')) for a, b in amounts}
+    price = prices.pop() if len(prices) == 1 else None
     stores=[]
     if site=='Central Computers':
         for s in STORES:
@@ -49,7 +50,12 @@ def match(r):
 
 def extract(page,site):
     if site=='NVIDIA':
-        cards=[(page.locator('h1').first.inner_text(),page.locator('body').inner_text(),page.url)]
+        headline = page.locator('h1').first.inner_text()
+        text = page.locator('body').inner_text()
+        # A whole storefront can include multiple products or installment amounts.
+        if len(set(re.findall(r"\$\s*[0-9][0-9,.]*", text))) != 1:
+            return []
+        cards = [(headline, text, page.url)]
     else:
         cards=page.evaluate(r"""() => {
           let result=[];
@@ -72,57 +78,97 @@ def extract(page,site):
           }
           return result;
         }""")
-    return [r for c in cards if (r:=parse(site,*c))]
+    parsed = []
+    for name, body, url in cards:
+        item = parse(site, name, body, url)
+        if item is None:
+            continue
+        # Store search cards may combine a new price and open-box or finance offers.
+        if site == 'Micro Center':
+            item['pickup_verified'] = bool(
+                item['stores'] and re.search(r'our price\s*:?\s*\$', body, re.I)
+                and re.search(r'\bnew\b', body, re.I)
+                and not re.search(r'renewed|pre.?owned|used|refurb|open.box|as.is|like new', body, re.I)
+            )
+        parsed.append(item)
+    return parsed
 
-def notify(msg):
-    print(msg,flush=True)
-    if sys.platform=='darwin':
-        subprocess.run(['osascript','-e','on run argv','-e','display notification (item 1 of argv) with title "GPU Watch" sound name "Glass"','-e','end run',msg],check=True)
 
-def scan():
-    found={}; issues=[]
-    jobs=[('NVIDIA','5090',SOURCES['NVIDIA'])]
-    jobs.extend((s,q,u+quote_plus(q)) for q in ['RTX 5090','RTX PRO 5000','RTX PRO 5500','RTX PRO 6000'] for s,u in SOURCES.items() if s!='NVIDIA')
-    jobs.extend(('Studio',sku,url) for sku,url in PAGES.items())
-    jobs.append(('Studio','Expercom',EXPER))
-    with sync_playwright() as p:
-        browser=p.chromium.launch()
-        page=browser.new_page(locale='en-US')
-        page.set_default_timeout(6000)
-        for site,q,url in jobs:
-            try:
-                response=page.goto(url,wait_until='domcontentloaded',timeout=30000)
-                if not response or not response.ok: raise ValueError('HTTP '+str(response.status if response else 'error'))
-                page.wait_for_timeout(4500)
-                if site=='Micro Center':
-                    opt=page.locator('select option').filter(has_text='Santa Clara').first
-                    if opt.count():
-                        select=opt.locator('..')
-                        val=opt.get_attribute('value')
-                        if val and select.input_value()!=val:
-                            select.select_option(value=val,force=True)
-                            page.wait_for_timeout(4000)
-                rows=studio_extract(page,q) if site=='Studio' else extract(page,site)
-                if not rows or all(r['status']=='unknown' or not r['usd'] for r in rows):
-                    issues.append([site,q,'No verifiable results. Check page or store selection.',url])
-                for row in rows: found[row['url']]=row
-            except Exception as exc: issues.append([site,q,str(exc)[:180],url])
-        browser.close()
-    return sorted(found.values(),key=lambda r:(-r['gb'],r['usd'] or float('inf'))),issues
+def _jobs():
+    queries = ("RTX 5090", "RTX PRO 5000", "RTX PRO 5500", "RTX PRO 6000")
+    yield "NVIDIA", "5090", SOURCES["NVIDIA"]
+    for site in ("Micro Center", "Best Buy", "B&H"):
+        for query in queries:
+            yield site, query, SOURCES[site] + quote_plus(query)
+    for sku, url in PAGES.items():
+        yield "B&H", sku, url
+    yield "Expercom", "Expercom", EXPER
 
-def main():
-    rows,issues=scan()
-    path=ROOT/'latest.json'
-    prev=json.loads(path.read_text()) if path.exists() else {}
-    old={r['url']:r['usd'] for r in prev.get('listings',[]) if match(r)}
-    report=dict(checked=datetime.datetime.now().astimezone().isoformat(),limits=CONFIG,listings=rows,issues=issues)
-    temp=ROOT/'latest.tmp'
-    temp.write_text(json.dumps(report,indent=2))
-    temp.replace(path)
-    with (ROOT/'history.jsonl').open('a') as f: f.write(json.dumps(report)+'\n')
-    for r in rows:
-        if match(r) and r['usd']<old.get(r['url'],float('inf')):
-            notify('%d GB • $%.2f • %s %s — see latest.json'%(r['gb'],r['usd'],r['site']+' '+r.get('sku',''),', '.join(r['stores'])))
-    if issues and (not prev.get('issues') or not rows): notify(f'{len(issues)} checks inconclusive. See latest.json.')
-    print(report['checked'],len(rows),'rows',len(issues),'issues',flush=True)
-if __name__=='__main__': main()
+
+def _observation(item):
+    pickup = item.get("pickup_verified", False)
+    return {
+        "title": item["title"],
+        "seller": item["site"],
+        "url": item["url"],
+        "price": item["usd"],
+        "in_stock": item["status"] == "available",
+        # Generic add-to-cart labels are not reliable proof of stock or delivery.
+        "stock_known": pickup or item["status"] == "unavailable",
+        "delivery": "Santa Clara pickup" if pickup else "",
+        "condition": "new" if pickup else "",
+    }
+
+
+def browser_scan():
+    """Read public listings in one temporary browser without user cookies or cart actions."""
+    found, issues, blocked = {}, [], set()
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, timeout=12000)
+        try:
+            previous_site = None
+            page = None
+            for site, query, url in _jobs():
+                if site in blocked:
+                    continue
+                if site != previous_site:
+                    # An outstanding redirect after a failure must not disrupt the next retailer.
+                    if page:
+                        page.close()
+                    page = browser.new_page(locale="en-US")
+                    page.set_default_timeout(1800)
+                    previous_site = site
+                try:
+                    response = page.goto(url, wait_until="domcontentloaded", timeout=6500)
+                    if not response or not response.ok:
+                        raise ValueError(f"HTTP {response.status if response else 'error'}")
+                    if urlsplit(page.url).hostname != urlsplit(url).hostname:
+                        raise ValueError("redirect to another host")
+                    if re.search(r"access denied|just a moment|captcha|robot check|verify you are human",
+                                 page.title(), re.I):
+                        raise ValueError("verification required")
+                    # Give client-rendered offers a short opportunity to appear.
+                    page.wait_for_function(
+                        r"() => /\$\s*\d|no results|no products found/i.test(document.body.innerText)"
+                    )
+                    if query in PAGES or query == "Expercom":
+                        rows = studio_extract(page, query)
+                    else:
+                        rows = extract(page, site)
+                    priced = [item for item in rows if item["usd"] and item["usd"] > 0]
+                    if not priced:
+                        issues.append(f"{site} {query}: no verifiable item price in browser.")
+                    for item in priced:
+                        found[(item["url"], item.get("sku"))] = _observation(item)
+                except Exception as exc:
+                    blocked.add(site)
+                    detail = (str(exc) or type(exc).__name__).splitlines()[0][:160].rstrip(".")
+                    issues.append(f"{site} {query}: {detail}. Browser check inconclusive.")
+        finally:
+            browser.close()
+    return list(found.values()), issues
+
+
+if __name__ == "__main__":
+    from gpuwatch.__main__ import main
+    sys.exit(main())

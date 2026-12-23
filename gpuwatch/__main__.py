@@ -1,0 +1,144 @@
+"""Run a single read-only stock check. No accounts, carts or purchases."""
+import argparse
+import concurrent.futures
+import datetime as dt
+import fcntl
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from urllib.request import Request, urlopen
+
+from . import amazon, apple, nvidia, stores
+from .config import CONFIG, ROOT
+from .policy import classify, changes
+
+SOURCES = (stores, apple, nvidia, amazon)
+
+
+def fetch(url):
+    request = Request(url, headers={"User-Agent": "GPUWatch/1.0 (personal retail availability checker)"})
+    with urlopen(request, timeout=14) as response:
+        if not response.url.startswith("https://"):
+            raise ValueError("non-HTTPS response")
+        body = response.read(10_000_001)
+        if len(body) > 10_000_000:
+            raise ValueError("oversized response")
+        return body.decode("utf-8", "replace")
+
+
+def collect():
+    from watch import browser_scan
+    rows, issues = [], []
+    with concurrent.futures.ThreadPoolExecutor(len(SOURCES) + 1) as pool:
+        jobs = {pool.submit(source.scan, fetch): source for source in SOURCES}
+        browser = pool.submit(browser_scan)
+        # Prefer the exact structured offer when a search page repeats its URL.
+        for job in [browser, *jobs]:
+            source = "retailer browser" if job is browser else jobs[job].__name__
+            try:
+                listings, errors = job.result()
+                rows.extend(listings)
+                issues.extend(errors)
+                print(f"{source}  {len(listings)} listings, {len(errors)} notes", flush=True)
+            except Exception as error:
+                issues.append(f"{source}: {error}")
+    return classify(rows), sorted(issues)
+
+
+def save(path, text):
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    tmp.replace(path)
+
+
+def notification_status():
+    binary = shutil.which("terminal-notifier") or "/opt/homebrew/bin/terminal-notifier"
+    try:
+        status = subprocess.run([binary, "-diagnose"], capture_output=True, text=True, timeout=8)
+    except (OSError, subprocess.SubprocessError) as error:
+        return None, f"Mac notifications unavailable ({error})."
+    result = re.search(r"authorization[ \t]+(.+)", status.stdout + status.stderr)
+    if not result or result[1].strip() not in ("authorized", "provisional"):
+        return None, "Mac banners are off. Allow terminal-notifier in System Settings → Notifications for local alerts."
+    return binary, ""
+
+
+def notify(binary, deals, target):
+    first = deals[0]
+    title = "GPU Watch · " + (first["model"] if len(deals) == 1 else f"{len(deals)} new offers")
+    line = f"${first['price']:,.2f} at {first['seller']} · {first['delivery']}"
+    link = first["url"] if len(deals) == 1 else target.as_uri()
+    subprocess.run([binary, "-title", title, "-message", line, "-group", "gpu-watch",
+                    "-open", link], check=True, timeout=25)
+
+
+def check(folder, alerts):
+    from .report import render
+    history = folder / "alerted.json"
+    previous = json.loads(history.read_text()) if history.exists() else {}
+    offers, issues = collect()
+    seen = folder / "observed.json"
+    observed = json.loads(seen.read_text()) if seen.exists() else {}
+    updated = changes(offers, previous)
+    pending = [r for r in offers if r["fresh"]]
+    # Reports track observations independently of macOS banner authorization.
+    snapshot = changes(offers, observed)
+    if alerts:
+        binary, message = notification_status()
+        if message:
+            issues.append(message)
+            print(message, flush=True)
+    timestamp = dt.datetime.now().astimezone().isoformat(timespec="seconds")
+    data = dict(timestamp=timestamp, offers=offers, issues=issues)
+    listings = []
+    for row in offers:
+        status = "unknown" if not row["stock_known"] else "available" if row["in_stock"] else "unavailable"
+        locations = row["delivery"].removeprefix("Pickup in ").split(", ") if row["delivery"].startswith("Pickup in ") else []
+        if row["delivery"] == "Santa Clara pickup":
+            locations = ["Santa Clara"]
+        listings.append(dict(row, site=row["seller"], usd=row["price"], status=status, stores=locations))
+    record = dict(checked=timestamp, limits=CONFIG, listings=listings, issues=issues)
+    report = folder / "latest.html"
+    save(report, render(data))
+    save(folder / "latest.json", json.dumps(record, indent=2, allow_nan=False))
+    with (folder / "history.jsonl").open("a", encoding="utf-8") as log:
+        log.write(json.dumps(record, allow_nan=False) + "\n")
+    save(seen, json.dumps(snapshot, indent=2))
+    deals = [r for r in offers if r["fresh"]]
+    print(f"{timestamp}  {len(offers)} matched listings, {len(deals)} new or reduced")
+    for row in deals:
+        print(f"{row['model']}  ${row['price']:,.2f}  {row['seller']}  {row['delivery']}\n{row['url']}")
+    print(report, flush=True)
+    if not offers and issues:
+        print("No verified product data. Check source errors in the report.", file=sys.stderr)
+        return 2
+    if alerts and binary:
+        if pending:
+            try:
+                notify(binary, pending, report)
+            except (OSError, subprocess.SubprocessError) as error:
+                print(f"Notification failed. Will retry next run. {error}", file=sys.stderr)
+                return 3
+        save(history, json.dumps(updated, indent=2))
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--no-notify", action="store_true", help="Save only the report and price history")
+    args = parser.parse_args()
+    os.umask(0o077)
+    with (ROOT / "run.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("A check is already running.")
+            return 1
+        return check(ROOT, not args.no_notify)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

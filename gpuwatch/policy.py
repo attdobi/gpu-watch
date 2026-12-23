@@ -1,0 +1,98 @@
+"""Match exact hardware, price, availability and pickup or verified shipping."""
+import math
+import re
+from urllib.parse import urlsplit
+
+from .config import CONFIG, POSTAL_CODE
+from .stores import PICKUP_STORES
+
+BAD = re.compile(r"\b(?:server|laptop|notebook|mobile|bundle|kit|tower|gaming pc|prebuilt|"
+                 r"desktop pc|ryzen|intel core|refurbished|used|renewed|open.box|pre.owned|"
+                 r"pre.?order|back.?order|water.?block|bracket|replacement|adapter|rental|monthly)\b", re.I)
+
+PRO = {"5000": (48, 72), "5500": (84,), "6000": (96,)}
+LIMITS = {"RTX 5090": CONFIG["max_usd"],
+          **{"RTX PRO " + m: CONFIG["pro_max_usd"] for m in PRO},
+          "Mac Studio M5 Ultra": CONFIG["studio_max_usd"],
+          "Mac Studio M7 Ultra": CONFIG["studio_max_usd"]}
+
+
+def memory(title):
+    capacity = re.search(r"\b(\d+)\s*gb?\b", title, re.I)
+    if capacity:
+        return int(capacity[1])
+    return 1536 if re.search(r"\b1\.5\s*tb\b", title, re.I) else 0
+
+
+def model_for(title):
+    title = " ".join(title.lower().replace("™", "").replace("®", "").split())
+    if BAD.search(title):
+        return None
+    sizes = {int(x) for x in re.findall(r"\b(\d+)\s*gb?\b", title)}
+    if "mac studio" in title and re.search(r"\b8\s*tb\b", title):
+        cores = re.search(r"\b(64|80)[ -]core gpu\b", title)
+        if "m5 ultra" in title and cores and (sizes == {256} or (sizes == {512} and cores[1] == "80")):
+            return "Mac Studio M5 Ultra"
+        if "m7 ultra" in title:
+            return "Mac Studio M7 Ultra"
+    if re.search(r"\brtx\s*5090\b", title) and sizes == {32}:
+        return "RTX 5090"
+    model = re.search(r"\brtx\s*pro\s*(5000|5500|6000)\b", title)
+    if not model or "blackwell" not in title or len(sizes) != 1 or not sizes.intersection(PRO[model[1]]):
+        return None
+    if model[1] == "6000" and not re.search(r"\b(?:workstation|max[- ]?q)\b", title):
+        return None
+    return "RTX PRO " + model[1]
+
+
+def reason(row):
+    if not row["stock_known"]:
+        return "Stock unverified"
+    if not row["in_stock"]:
+        return "Unavailable"
+    if row["price"] > LIMITS[row["model"]]:
+        return "Above limit"
+    if row["condition"] != "new" or not row["seller"] or "unverified" in row["seller"].lower():
+        return "Seller or condition unverified"
+    delivery = row["delivery"]
+    pickup = delivery.startswith("Pickup in ") and set(delivery[10:].split(", ")) <= PICKUP_STORES
+    shipping = POSTAL_CODE and delivery == f"Shipping to {POSTAL_CODE}"
+    if row["seller"] == "Micro Center" and delivery != "Santa Clara pickup":
+        return "Santa Clara pickup unverified"
+    if not (pickup or shipping or delivery == "Santa Clara pickup"):
+        return "Delivery unverified"
+    return ""
+
+
+def classify(rows):
+    results = {}
+    for listing in rows:
+        model = model_for(listing["title"])
+        price = listing["price"]
+        try:
+            url = urlsplit(listing["url"])
+        except ValueError:
+            continue
+        if (not model or url.scheme != "https" or not url.hostname or url.username or
+                not isinstance(price, (int, float)) or not math.isfinite(price) or price <= 0):
+            continue
+        row = dict(listing, model=model, gb=memory(listing["title"]), fresh=False, stock_known=listing.get("stock_known", True))
+        row["reason"] = reason(row)
+        results[row["url"]] = row
+    return sorted(results.values(), key=lambda r: (bool(r["reason"]), -r["gb"], r["price"]))
+
+
+def changes(rows, history):
+    """Missing pages and ambiguous stock never reset an alert. A confirmed sellout does."""
+    updated = history.copy()
+    for row in rows:
+        key = row["url"]
+        if row["stock_known"] and not row["in_stock"]:
+            updated.pop(key, None)
+        if row["reason"]:
+            continue
+        last = history.get(key)
+        row["fresh"] = last is None or row["price"] < last
+        if row["fresh"]:
+            updated[key] = row["price"]
+    return updated

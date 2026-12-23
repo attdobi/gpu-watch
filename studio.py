@@ -9,6 +9,8 @@ PAGES={k:'https://www.bhphotovideo.com/c/product/'+v[2]+'.html' for k,v in SKUS.
 EXPER='https://expercom.com/pages/price-list'
 
 def studio_row(sku,body,url):
+    if not url.startswith("https://"):
+        return
     gb,cores,_=SKUS[sku]
     body=body.replace('\xa0',' ')
     if not re.search(r'\b'+sku+r'\b',body,re.I): return
@@ -24,7 +26,7 @@ def studio_row(sku,body,url):
         if re.search(r'save|was |per month|/mo|[+\-−]\s*\$',line,re.I): continue
         for m in re.finditer(r'\$\s*(\d{2},?\d{3})(?:\.(\d\d)|00)?(?!\d)',line):
             prices.append(float(m[1].replace(',','')+'.'+(m[2] or '00')))
-    price=prices[0] if prices else None
+    price = prices[0] if len(set(prices)) == 1 else None
     status='unknown'
     if re.search(r'out of stock|coming soon|pre.?order|back.?order|special order|when in stock|unavailable|not in stock',body,re.I):
         status='unavailable'
