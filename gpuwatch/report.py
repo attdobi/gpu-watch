@@ -144,7 +144,7 @@ def render(data: dict) -> str:
     description_pass = "<h3>For comparison only</h3>" if passes and deals else ""
     description_pass += _group(passes, True)
     comparison = _comparison(data["workstation"]) if data.get("workstation") else ""
-    prices = store_prices(data["offers"], data.get("references", []))
+    prices = store_prices(data["offers"], data.get("references", []), data.get("marketplace", []))
     secondary = ""
     if observations:
         secondary = f"""<section><h2>Price observations <span>{len(observations)}</span></h2>

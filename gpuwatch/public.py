@@ -5,8 +5,9 @@ from pathlib import Path
 import re
 
 from .comparison import (HOSTS, NAMES, PACIFIC, SOURCE_NOTE, STORE_STYLE, UNAVAILABLE,
-                         configuration, models, offer_order, panel_id, product_link, status, store_grid)
+                         configuration, mac_parts, models, offer_order, panel_id, product_link, status, store_grid)
 from .config import CONFIG
+from .systems import GB10, LAST_APPLE_USD, discounted_mac, is_system, system_target
 from .stores import PICKUP_STORES
 from .value import PEAK, value_limit
 
@@ -15,23 +16,32 @@ MODELS = dict(models())
 ARROW = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>'
 
 
-def target(model, gb):
+def target(model, gb, edition="", row=None):
     if model.startswith("Radeon"):
         return None
-    return CONFIG["studio_max_usd"] if model.startswith("Mac") else value_limit(gb)
+    if is_system(model):
+        if row and "target_usd" in row:
+            return row["target_usd"]
+        ssd = mac_parts(edition)[1]
+        return system_target(model, gb, ssd, LAST_APPLE_USD.get(model, {}).get(ssd))
+    return value_limit(gb)
 
 
 def tier(row):
     if status(row) != "Verified":
         return ""
     model, gb = row["model"], row["gb"]
+    if is_system(model):
+        if model in GB10 or discounted_mac(model, gb, row.get("storage", "8TB")):
+            return "System deal"
+        return "Within budget"
     if row["price"] > target(model, gb):
         return "Above MSRP" if model == "RTX 5090" else "Pass"
     if model == "RTX 5090":
         return "Hot"
     if model == "RTX PRO 6000":
         return "96 GB target"
-    return "Within budget" if model.startswith("Mac") else "Consider"
+    return "Consider"
 
 
 def worth_it(row):
@@ -48,8 +58,11 @@ def rank_model(pair):
     price = best["price"]
     if worth_it(best):
         return (0 if model == "RTX 5090" else 1, -gb, price)
-    if model.startswith("Mac"):
-        return (3 if tier(best) else 7, -gb, price)
+    if is_system(model):
+        if tier(best):
+            return (1.5 if tier(best) == "System deal" else 3, -gb, price)
+        goal = best.get("target_usd")
+        return (4 if goal and price <= goal else 5, price / goal if goal else float("inf"), -gb)
     if model.startswith("Radeon"):
         return (6, -gb, price)
     # A small percentage premium on a large card can be a better near miss.
@@ -74,7 +87,7 @@ def difference(price, goal):
 def badge(row):
     label = tier(row) or status(row)
     style = {"Hot": "hot", "Consider": "good", "96 GB target": "good",
-             "Within budget": "good", "Pass": "pass", "Above MSRP": "pass"}.get(label, "")
+             "Within budget": "good", "System deal": "good", "Pass": "pass", "Above MSRP": "pass"}.get(label, "")
     return f'<span class="badge {style}">{label}</span>'
 
 
@@ -108,6 +121,8 @@ def verdict(row, goal):
         return "", "Price only", stamp.strftime("Seen %b %d") + (" UTC" if row["quote_source"] == "StockMaid" else "")
     if state in UNAVAILABLE:
         return "", state, "No offer"
+    if goal is None and row["model"].startswith("Mac"):
+        return "", "Price only", "No Apple match"
     if goal is None:
         return "", "Compare only", "No target"
     if state == "Verified":
@@ -116,6 +131,8 @@ def verdict(row, goal):
         return "", "Price only", "Configured price"
     if row["price"] > goal:
         return "pass", "Not worth it", state
+    if tier(row) == "System deal":
+        return "good", "System deal", state
     if worth_it(row):
         return "good", "Worth it", state
     if tier(row):
@@ -123,42 +140,53 @@ def verdict(row, goal):
     return "watch", "Check store", state
 
 
-def group(key, offers, quotes=()):
+def group(key, offers, quotes=(), marketplace=()):
     model, gb, edition = key
     if model.startswith("Radeon"):
         kind = "amd"
     elif model.startswith("Mac"):
         kind = "studio"
+    elif model in GB10:
+        kind = "gb10"
     else:
-        kind = "pro" if "PRO" in model else "geforce"
+        kind = "geforce" if model == "RTX 5090" else "pro"
     name = model + (f" {edition}" if kind == "pro" and edition else "")
-    specs = f"{gb} GB " + {"studio": "unified · 8 TB SSD", "amd": "GDDR6"}.get(kind, "GDDR7")
-    if kind == "studio" and edition:
-        name += f" · {edition}-core GPU"
+    ram = "GDDR6" if kind == "amd" or model in ("RTX A6000", "RTX 6000 Ada") else "GDDR7"
+    specs = f"{gb} GB {ram}"
+    if is_system(model):
+        cores, ssd = mac_parts(edition) if kind == "studio" else ("", edition.upper())
+        if cores:
+            name += f" · {cores}-core GPU"
+        specs = f"{gb} GB unified · {ssd[:-2]} {ssd[-2:]} SSD"
     peak = PEAK.get((model, gb))
     if peak:
         specs += f" · {peak:,} GB/s"
 
     # Only fill missing comparisons with a dated price. It never enters the ranking.
     best = offers[0] if offers else min(quotes, key=offer_order, default=None)
-    amount = target(model, gb)
+    amount = target(*key, best)
     style, decision, evidence = verdict(best, amount)
+    if not best and marketplace:
+        decision, evidence = "Check eBay", "Listing in stores"
     price, seller, gap = "—", "", ""
     goal = "—" if amount is None else money(amount)
     if best:
         price = money(best["price"])
         seller = escape(NAMES.get(best["seller"], best["seller"]))
-        if amount is None:
+        if amount is None and kind == "amd":
             gap = f'${best["price"] / gb:,.2f}/GB'
-        elif status(best) not in UNAVAILABLE and not best.get("quote_source"):
+        elif amount is not None and status(best) not in UNAVAILABLE and not best.get("quote_source"):
             gap = difference(best["price"], amount)
-            if kind != "studio":
+            if not is_system(model):
                 specs += f' · ${best["price"] / gb:,.2f}/GB'
+        if kind == "studio" and best.get("apple_usd") and discounted_mac(model, gb, ssd):
+            label = "Original Apple price" if model in LAST_APPLE_USD else "Apple price"
+            gap = f'{label} {money(best["apple_usd"])}'
     count = len(offers)
     n = sum(bool(tier(row)) for row in offers)
     count_text = f'{count} listing{"s" if count != 1 else ""}' if count else ""
     rows = "".join(item(r) for r in offers)
-    grid = store_grid(key, [*offers, *quotes], best)
+    grid = store_grid(key, [*offers, *quotes], best, marketplace)
     anchor = panel_id(key)
     return f"""<details class="entry {style}" id="{anchor}" data-kind="{kind}" data-n="{n}">
         <summary class="line"><div class="id"><b>{name}</b>
@@ -206,11 +234,15 @@ def render(record):
         key = configuration(row)
         if key not in groups and not (key[0] == "Mac Studio M7 Ultra" and 0 < key[1] <= 4096):
             continue
-        if not row.get("quote_source") and product_link(row):
+        if row["seller"] != "eBay" and not row.get("quote_source") and product_link(row):
             groups.setdefault(key, []).append(row)
     references = {}
+    marketplace = {}
+    for row in record.get("marketplace", []):
+        if row["seller"] == "eBay" and product_link(row):
+            marketplace.setdefault(configuration(row), []).append(row)
     for row in record.get("references", []):
-        if row.get("quote_source") and row.get("observed") and product_link(row):
+        if row["seller"] != "eBay" and row.get("quote_source") and row.get("observed") and product_link(row):
             references.setdefault(configuration(row), []).append(row)
     for rows in groups.values():
         rows.sort(key=offer_order)
@@ -220,13 +252,27 @@ def render(record):
     gpus = [r for r in verified if r["model"].startswith("RTX")]
     heading, message, pick, links = headline(gpus, bool(all_rows or references))
     # Map errors to known retailer names, never show raw messages, local paths or delivery data.
-    missing = sorted({name.split(" (")[0] for name in HOSTS
+    missing = sorted({name.split(" (")[0] for name in (*HOSTS, "eBay", "AppleInsider")
                       if any(note.startswith(name.split(" (")[0]) for note in record["issues"])})
-    coverage = "Some checks were inconclusive at " + ", ".join(missing) + "." if missing else ""
+    coverage = "Some checks were inconclusive at " + ", ".join(map(escape, missing)) + "." if missing else ""
     deals = sum(bool(rows) and worth_it(rows[0]) for _, rows in ordered)
+    systems = [rows[0] for _, rows in ordered if rows and is_system(rows[0]["model"]) and tier(rows[0])]
+    system_pick = ""
+    if systems:
+        first = systems[0]
+        key = configuration(first)
+        if not gpus:
+            heading = "No verified deals on GPUs"
+        elif not worth_it(gpus[0]):
+            heading = "Wait for a better price on GPUs"
+        if key in MODELS:
+            system_pick = (f'<a class="system-pick" href="#{panel_id(key)}">{tier(first)} · '
+                           f'{MODELS[key]} · {money(first["price"])} ↓</a>')
     values = {
         "store_style": STORE_STYLE, "source_note": SOURCE_NOTE,
-        "heading": escape(heading), "message": message, "coverage": escape(coverage),
+        "heading": escape(heading), "message": message, "coverage": coverage,
+        "system_pick": system_pick, "gb10_target": money(CONFIG["gb10_max_usd"]),
+        "discount": str(CONFIG["studio_discount_percent"]), "studio_cap": money(CONFIG["studio_max_usd"]),
         "pick": pick, "links": links,
         "time": stamp.strftime("%b %d, %Y · %I:%M %p %Z").replace("· 0", "· "),
         "iso": stamp.isoformat(), "next": next_check.isoformat(),
@@ -234,6 +280,6 @@ def render(record):
         "deals": str(deals), "deal_label": "GPU deal" if deals == 1 else "GPU deals",
         "listing_label": "listing" if len(all_rows) == 1 else "listings",
         "geforce_target": money(target("RTX 5090", 32)),
-        "groups": "".join(group(k, rows, references.get(k, [])) for k, rows in ordered),
+        "groups": "".join(group(k, rows, references.get(k, []), marketplace.get(k, [])) for k, rows in ordered),
     }
     return re.sub(r"{{(\w+)}}", lambda match: values[match[1]], TEMPLATE.read_text(encoding="utf-8"))

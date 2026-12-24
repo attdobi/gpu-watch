@@ -13,6 +13,8 @@ GPU_SPECS = (
     ("RTX PRO 5000", 72, 1344),
     ("RTX PRO 5500", 84, 1398),
     ("RTX PRO 5000", 48, 1344),
+    ("RTX 6000 Ada", 48, 960),
+    ("RTX A6000", 48, 768),
 )
 RADEON_SPECS = (
     ("Radeon AI PRO R9700", 32, 640),
@@ -24,6 +26,7 @@ RADEON_SPECS = (
 PEAK = {(name, gb): speed for name, gb, speed in GPU_SPECS}
 PEAK.update({(name, gb): speed for name, gb, speed in RADEON_SPECS})
 PEAK.update({("Mac Studio M5 Ultra", gb): 1200 for gb in (256, 512)})
+PEAK.update({("Mac Studio M5 Max", 128): 614, ("NVIDIA DGX Spark", 128): 273})
 
 
 def value_limit(gb):

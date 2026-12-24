@@ -6,12 +6,16 @@ from zoneinfo import ZoneInfo
 import re
 
 from studio import PAGES, SKUS
-from . import bestbuy, direct
+from . import bestbuy, direct, ebay, spark, studio_extra, workstation_extra
 from .policy import classify
+from .systems import GB10, MACS, SPARK, gpu_cores, storage
 from .value import GPU_SPECS, RADEON_SPECS
 
 HOSTS = {
     "ASUS eShop US": "eshop.asus.com",
+    "Adorama": "www.adorama.com",
+    "Abt": "www.abt.com",
+    "CDW": "www.cdw.com",
     "Amazon US (seller unverified)": "www.amazon.com",
     "Apple": "www.apple.com",
     "B&H": "www.bhphotovideo.com",
@@ -27,11 +31,13 @@ HOSTS = {
 
 
 def product_link(row):
-    """Only link directly to known retailer product paths, without tracking fields."""
+    """Allow known retailer paths and the narrowly validated eBay listing forward."""
     try:
         url = urlsplit(row["url"])
     except ValueError:
         return ""
+    if row["seller"] == "eBay" and row.get("quote_source") == ebay.SOURCE:
+        return row["url"] if ebay.valid_link(row["url"]) else ""
     if (url.scheme != "https" or url.netloc != HOSTS.get(row["seller"])
             or not url.path.startswith("/") or url.path.startswith("//")
             or re.search(r'[\\\x00-\x20]', url.path)):
@@ -43,7 +49,7 @@ def product_link(row):
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
 AMAZON = "Amazon US (seller unverified)"
-NAMES = {AMAZON: "Amazon", "B&H": "B&H Photo", "Apple": "Apple Store",
+NAMES = {**{name: name for name in HOSTS}, AMAZON: "Amazon", "B&H": "B&H Photo", "Apple": "Apple Store",
          "NVIDIA": "NVIDIA Marketplace", "Micro Center": "Micro Center · Santa Clara",
          "Central Computers": "Central Computers", "PNY": "PNY"}
 # Exact B&H configuration pages reviewed separately from automated direct checks.
@@ -96,11 +102,11 @@ def references(rows, previous, timestamp):
     candidates.extend(r for r in rows if r.get("quote_source"))
     by_url = {}
     for r in candidates:
-        if r["url"] in current or not product_link(r):
+        if r["seller"] == "eBay" or r["url"] in current or not product_link(r):
             continue
         stamp = datetime.fromisoformat(r["observed"])
         source = r.get("quote_source", "Last seen")
-        if source == "GPU Restock":
+        if source in ("GPU Restock", "AppleInsider"):
             if not stamp.tzinfo or not timedelta() <= now - stamp <= timedelta(hours=24):
                 continue
         elif source == "StockMaid":
@@ -122,9 +128,12 @@ def _variant(row):
     model = row["model"]
     if model == "RTX PRO 6000":
         return "Max-Q" if re.search(r"max[- ]?q", row["title"], re.I) else "Workstation"
+    if model in GB10:
+        return storage(row["title"]).lower()
     if model.startswith("Mac Studio"):
-        cores = re.search(r"\b(\d+)[ -]core GPU\b", row["title"], re.I)
-        return cores[1] if cores else ""
+        cores, ssd = gpu_cores(row["title"]), storage(row["title"])
+        # Keep the published 8 TB links stable.
+        return cores if ssd == "8TB" else f"{cores}-{ssd.lower()}"
     return ""
 
 
@@ -138,14 +147,32 @@ def models():
             yield (model, gb, version), f"{model} {version}".strip() + f" · {gb} GB"
     for gb, cores, _ in SKUS.values():
         yield ("Mac Studio M5 Ultra", gb, str(cores)), f"M5 Ultra · {gb}GB · {cores}-core GPU · 8TB"
+    for model, drives in GB10.items():
+        for ssd in drives:
+            yield (model, 128, ssd.lower()), f"{model} · 128 GB · {ssd} SSD"
+    for model, (gb, counts, drives) in MACS.items():
+        for cores in counts:
+            for ssd in drives:
+                if model == "Mac Studio M5 Ultra" and ssd == "8TB":
+                    continue
+                version = str(cores) if ssd == "8TB" else f"{cores}-{ssd.lower()}"
+                yield (model, gb, version), f"{model} · {gb} GB · {cores}-core GPU · {ssd} SSD"
+
+
+def mac_parts(version):
+    cores, _, drive = version.partition("-")
+    return cores, drive.upper() or "8TB"
 
 
 def _stores(key):
     model, gb, version = key
     mac = model.startswith("Mac")
     if mac:
-        chip = f"{version}-core GPU" if version else ""
-        query = f"{model} {chip} {gb}GB 8TB"
+        cores, ssd = mac_parts(version)
+        chip = f"{cores}-core GPU" if cores else ""
+        query = f"{model} {chip} {gb}GB {ssd}"
+    elif model in GB10:
+        query = f"{model} {gb}GB {version.upper()}"
     else:
         query = f"{model} {version} {gb}GB"
     if model.startswith("RTX PRO"):
@@ -155,15 +182,18 @@ def _stores(key):
         "Best Buy": "https://www.bestbuy.com/site/searchpage.jsp?st=" + term,
         AMAZON: "https://www.amazon.com/s?k=" + term,
         "B&H": "https://www.bhphotovideo.com/c/search?sts=ma&q=" + term,
+        "eBay": "https://www.ebay.com/sch/i.html?_nkw=" + term + "&LH_BIN=1&LH_ItemCondition=1000&LH_PrefLoc=1",
     }
     if mac:
-        if model != "Mac Studio M5 Ultra":
-            return {"Apple": "https://www.apple.com/shop/buy-mac/mac-studio", **links}
+        if model != "Mac Studio M5 Ultra" or ssd != "8TB":
+            return {"Apple": "https://www.apple.com/shop/buy-mac/mac-studio", **links, **studio_extra.links(model, ssd)}
         sku = next(k for k, (size, cores, _) in SKUS.items() if (size, str(cores)) == (gb, version))
         links["B&H"] = PAGES[sku]
         return {"Apple": "https://www.apple.com/shop/buy-mac/mac-studio", **links,
                 "Expercom": "https://expercom.com/pages/price-list"}
-    if model.startswith("RTX"):
+    if key in workstation_extra.BH:
+        links["B&H"] = workstation_extra.BH[key]
+    if (model, gb) in direct.DIRECT_LINKS:
         manufacturers = direct.DIRECT_LINKS[model, gb]
         links["NVIDIA"] = manufacturers.get("NVIDIA", "https://marketplace.nvidia.com/en-us/")
         links["PNY"] = manufacturers["PNY"]
@@ -173,11 +203,13 @@ def _stores(key):
     links.update({"Central Computers": "https://www.centralcomputer.com/catalogsearch/result/?q=" + term,
                   "Micro Center": "https://www.microcenter.com/search/search_results.aspx?storeid=195&Ntt=" + term,
                   "Newegg": "https://www.newegg.com/p/pl?d=" + term})
+    if model == SPARK and version == "4tb":
+        links.update(spark.LINKS)
     return links
 
 
 # Only fixed labels may reach the public report. Never copy raw delivery details.
-REASONS = {"Above limit", "Delivery unverified", "Seller or condition unverified",
+REASONS = {"Above limit", "Delivery unverified", "Seller or condition unverified", "Apple price unverified",
            "Santa Clara pickup unverified", "Unavailable", "Stock unverified", "Comparison only"}
 UNAVAILABLE = {"Unavailable", "Coming soon", "Special order"}
 
@@ -225,8 +257,16 @@ def _stock(row):
 def _tile(shop, link, rows, best):
     name = NAMES.get(shop, shop)
     candidates = [r for r in rows if r["seller"] == shop]
+    if shop == "eBay" and candidates:
+        # The provider's outbound URL is for user clicks only. Never fetch it.
+        row = candidates[0]
+        return (f'<a class="store" href="{escape(product_link(row))}" target="_blank" '
+                f'rel="sponsored noopener noreferrer" title="{escape(row["title"])}">'
+                f'<b>eBay ↗</b><strong>${row["price"]:,.2f}</strong>'
+                '<span>Check shipping</span><small>BuyAIGear · affiliate link</small></a>')
     if shop == "PNY" and not candidates:
         brand = [r for r in rows if re.search(r"\bPNY\b", r["title"], re.I)]
+        brand = [r for r in brand if r["seller"] != "eBay"]
         alternate = [r for r in brand if r["seller"] != "NVIDIA"]
         if alternate and not any(r["seller"] == "NVIDIA" and r not in brand for r in rows):
             candidates = alternate
@@ -268,33 +308,37 @@ def panel_id(key):
     return f'{model}-{gb}-{edition}'.lower().replace(' ', '-').rstrip('-')
 
 
-def store_grid(key, matches, best=None):
+def store_grid(key, matches, best=None, marketplace=()):
     """Show retailers with verified offers first, then price checks and manual lookups."""
     shops = _stores(key)
     priced = {}
     for row in sorted(matches, key=offer_order):
         priced.setdefault(row["seller"], product_link(row))
     shops = {**priced, **shops}
-    tiles = "".join(_tile(name, link, matches, best) for name, link in shops.items())
+    tiles = "".join(_tile(name, link, marketplace if name == "eBay" else matches, best)
+                    for name, link in shops.items())
     return f'<div class="stores">{tiles}</div>'
 
 
-def store_prices(rows, quotes):
+def store_prices(rows, quotes, marketplace=()):
     groups = {}
     for row in [*rows, *quotes]:
-        if product_link(row):
+        if row["seller"] != "eBay" and product_link(row):
             groups.setdefault(configuration(row), []).append(row)
     panels = []
     for key, label in models():
-        grid = store_grid(key, groups.get(key, []))
+        grid = store_grid(key, groups.get(key, []), marketplace=[r for r in marketplace if configuration(r) == key])
         panels.append(f'<details><summary>{label}</summary>{grid}</details>')
     return f'<section id="compare"><h2>Store prices</h2>{"".join(panels)}{SOURCE_NOTE}</section>'
 
 
 SOURCE_NOTE = """<p class="source-note">Prices in USD before tax. Each link opens the product or store.
-    Dated prices, <a href="https://www.gpurestock.com/coverage" target="_blank" rel="noopener noreferrer">GPU Restock</a>
+    Dated prices, <a href="https://prices.appleinsider.com/" target="_blank" rel="noopener noreferrer">AppleInsider</a>,
+    <a href="https://www.gpurestock.com/coverage" target="_blank" rel="noopener noreferrer">GPU Restock</a>
     and <a href="https://stockmaid.com/skus/6614151" target="_blank" rel="noopener noreferrer">StockMaid</a>
-    reports are for comparison only. Confirm the exact board, stock and pickup location before buying.</p>"""
+    reports are for comparison only. eBay item prices exclude shipping. <a href="https://buyaigear.com/agents"
+    target="_blank" rel="noopener noreferrer">BuyAIGear</a> may earn a commission on eBay listing links.
+    Confirm the exact item, stock and pickup location before buying.</p>"""
 
 
 STORE_STYLE = """

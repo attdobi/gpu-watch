@@ -3,9 +3,12 @@ import html
 import re
 
 from .policy import model_for
+from .systems import GB10
 
 SEARCH = "https://www.amazon.com/s?k={}&i=computers"
-QUERIES = ("rtx+5090", "rtx+pro+5000+blackwell", "rtx+pro+5500+blackwell", "rtx+pro+6000+blackwell",
+QUERIES = ("rtx+5090", "dgx+spark+128gb", "rtx+pro+6000+blackwell", "mac+studio+128gb", "mac+studio+512gb+unified",
+           "rtx+6000+ada", "rtx+a6000", "nvidia+gb10+128gb",
+           "rtx+pro+5000+blackwell", "rtx+pro+5500+blackwell",
            "radeon+ai+pro+32gb", "radeon+pro+w7800", "radeon+pro+w7900",
            "mac+studio+m5+ultra+8tb")
 
@@ -21,6 +24,8 @@ _EXCLUDE = re.compile(
 
 
 def _standalone(title):
+    if re.search(r"\b(?:dgx spark|gb10)\b", title, re.I):
+        return model_for(title) in GB10
     if re.search(r"\bMac Studio\b", title, re.I):
         return bool((model_for(title) or "").startswith("Mac Studio")
                     and not re.search(r"\b(?:case|dock|mount|for (?:apple )?mac|compatible|stand|cover|hub|"
@@ -29,6 +34,8 @@ def _standalone(title):
         return False
     if "radeon" in title.lower():
         return (model_for(title) or "").startswith("Radeon")
+    if model_for(title) in ("RTX A6000", "RTX 6000 Ada"):
+        return True
     if re.search(r"\bRTX\s*5090\b", title, re.I):
         return bool(re.search(r"\b32\s*GB?\b", title, re.I))
     model = re.search(r"\bRTX\s*PRO\s*(5000|5500|6000)\b", title, re.I)

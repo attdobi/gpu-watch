@@ -5,6 +5,8 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = json.loads((ROOT / "settings.json").read_text())
+CONFIG.setdefault("gb10_max_usd", 4699)
+CONFIG.setdefault("studio_discount_percent", 5)
 local = ROOT / "settings.local.json"
 LOCAL = json.loads(local.read_text()) if local.is_file() else {}
 POSTAL_CODE = LOCAL.get("postal_code")

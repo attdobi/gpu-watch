@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0c3031">
-<meta name="description" content="Compare RTX 5090, RTX PRO Blackwell, AMD Radeon and Mac Studio prices, memory and availability. Updated every four hours for the San Francisco Bay Area.">
+<meta name="description" content="Compare workstation GPUs, RTX 5090, AMD Radeon, Mac Studio and DGX Spark prices, memory and availability. Updated every four hours for the San Francisco Bay Area.">
 <title>GPU Watch · Bay Area prices and availability</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23103535'/%3E%3Cpath d='M5 22L13 14L17 18L27 8' fill='none' stroke='%2396f0c8' stroke-width='3'/%3E%3C/svg%3E">
 <style>
@@ -39,6 +39,8 @@ h1{font-size:clamp(32px,4.2vw,51px);line-height:1.08;letter-spacing:-.045em;marg
 .links:empty{display:none}
 .links .primary{padding:10px 15px;border-radius:9px}
 .links .primary:hover{text-decoration:none;background:#c3fbe0}
+.system-pick{display:inline-block;margin-top:16px;padding:8px 12px;font-size:14px;font-weight:650;color:#103c35;background:#a3edca;border-radius:9px}
+.stale .system-pick{display:none}
 .art{position:absolute;right:-1%;top:0;width:39%;height:100%;z-index:-1}
 .stats{gap:0;margin-top:25px}
 .stats div{display:flex;align-items:baseline;gap:7px;color:#c8dcda;font-size:14px;line-height:1}
@@ -139,7 +141,8 @@ button{font-size:12px;padding:8px 10px}.switch{font-size:12px}.filters{padding:3
 li{display:block;padding:14px 0}ul{padding:0 15px}li .cost{text-align:left;margin-top:6px;display:flex;gap:10px;align-items:baseline}
 .note{padding:14px}.hint{margin-bottom:18px}
 }
-@media(max-width:550px){.controls{display:contents}.tools h2{order:1}.tools label{order:2}.filters{order:3;width:100%}.filters button{flex:auto;padding:9px 3px;white-space:nowrap}}
+@media(max-width:600px){.controls{display:contents}.tools h2{order:1}.tools label{order:2}.filters{order:3;width:100%}.filters button{flex:auto;padding:9px 3px;white-space:nowrap}}
+@media(max-width:410px){.filters{display:grid;grid-template-columns:repeat(3,1fr)}}
 @media(max-width:370px){.filters button{font-size:11px}.stats div+div{margin-left:7px;padding-left:7px}
 .stats div{font-size:11px;gap:3px}.stats b{font-size:17px}.eyebrow{letter-spacing:.06em;gap:3px}
 .line{padding-inline:12px}.links{font-size:12px}.links .primary{padding-inline:9px}
@@ -162,6 +165,7 @@ GPU Watch</a><div class="actions">
 <h1>{{heading}}</h1>
 <p id="lead">{{message}}</p>
 <div class="links">{{links}}</div>
+{{system_pick}}
 <div class="stats"><div><b>{{listings}}</b> {{listing_label}}</div><div><b>{{verified}}</b> verified</div><div><b>{{deals}}</b> {{deal_label}}</div></div>
 <svg class="art" viewBox="0 0 430 265" fill="none" aria-hidden="true">
 <defs>
@@ -191,9 +195,10 @@ GPU Watch</a><div class="actions">
 <div class="filters" role="group" aria-label="Hardware">
 <button data-kind="all" aria-pressed="true">All</button>
 <button data-kind="geforce" aria-pressed="false">GeForce</button>
-<button data-kind="pro" aria-pressed="false">RTX PRO</button>
+<button data-kind="pro" aria-pressed="false">Workstation</button>
 <button data-kind="amd" aria-pressed="false">AMD</button>
 <button data-kind="studio" aria-pressed="false">Mac Studio</button>
+<button data-kind="gb10" aria-pressed="false">DGX &amp; GB10</button>
 </div>
 <label class="switch"><input id="verified" type="checkbox" role="switch">Verified only</label>
 </div>
@@ -207,7 +212,8 @@ GPU Watch</a><div class="actions">
 {{source_note}}
 <div class="note">
 <p><b>How we rank deals</b> · Only verified GPUs at or below target can win. The RTX 5090 gets first priority at {{geforce_target}} or less. For RTX PRO, we favor more memory, then the lowest price. Targets scale with memory from the 96 GB budget. If none qualify, we show the verified GPU closest to its target by percentage.</p>
-<p><b>Mac Studio</b> · The target is a spending limit for the whole computer. A configured price alone doesn’t confirm stock.</p>
+<p><b>Mac Studio</b> · New 128 GB and 512 GB watches require {{discount}}% off Apple’s price for the same chip, GPU, memory and SSD, up to {{studio_cap}}. For M4 Max and M3 Ultra we use the <a href="https://prices.appleinsider.com/mac-studio-2025" target="_blank" rel="noopener noreferrer">original Apple price</a>. The existing 8 TB M5 Ultra and M7 Ultra watches keep the {{studio_cap}} limit. A configured price alone doesn’t confirm stock.</p>
+<p><b>DGX Spark and GB10</b> · The target for a complete 128 GB system is {{gb10_target}}. System deals are ranked separately from graphics cards.</p>
 <p><b>AMD Radeon</b> · Price comparison only. Check <a href="https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/compatibility/compatibilityrad/native_linux/native_linux_compatibility.html" target="_blank" rel="noopener noreferrer">ROCm support</a> for your software. Treat each card as a separate memory budget.</p>
 <p><b>Coverage</b> · Verified offers require a new item, confirmed stock and eligible pickup or shipping. {{coverage}} Check availability with the seller.</p>
 </div>

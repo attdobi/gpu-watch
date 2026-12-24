@@ -12,15 +12,21 @@ import sys
 from urllib.request import Request, urlopen
 
 from . import amazon, amd, apple, bestbuy, comparison, direct, nvidia, stockmaid, stores, tracker
+from . import ebay, spark, studio_extra, workstation_extra
+from .systems import is_system
 from .config import CONFIG, ROOT, WORKSTATION
 from .policy import classify, changes
 from .value import rank
 
-SOURCES = (stores, apple, nvidia, amazon, amd, bestbuy, direct, tracker, stockmaid)
+SOURCES = (stores, apple, nvidia, amazon, amd, bestbuy, direct, tracker, stockmaid,
+           spark, studio_extra, workstation_extra, ebay)
 
 
 def fetch(url):
-    request = Request(url, headers={"User-Agent": "GPUWatch/1.0 (personal retail availability checker)"})
+    agent = "GPUWatch/1.0 (personal retail availability checker)"
+    if url.startswith("https://buyaigear.com/api/v1/"):
+        agent = "GPUWatch/1.0 (+https://github.com/attdobi/gpu-watch)"
+    request = Request(url, headers={"User-Agent": agent})
     with urlopen(request, timeout=14) as response:
         if not response.url.startswith("https://"):
             raise ValueError("non-HTTPS response")
@@ -75,9 +81,15 @@ def notify(binary, deals, target):
     first = deals[0]
     tier = first.get("value", {}).get("tier")
     title = f"GPU Watch · {tier} · {first['model']}" if tier else "GPU Watch · " + first["model"]
+    if is_system(first["model"]):
+        title += f" · {first['gb']} GB / {first['storage']}"
+    elif first["model"] == "RTX PRO 6000":
+        title += " " + comparison.configuration(first)[2]
     if len(deals) > 1:
         title += f" +{len(deals) - 1}"
     line = f"${first['price']:,.2f} at {first['seller']} · {first['delivery']}"
+    if first.get("apple_usd") and first["price"] < first["apple_usd"]:
+        line += f" · ${first['apple_usd'] - first['price']:,.2f} below Apple"
     link = first["url"] if len(deals) == 1 else target.as_uri()
     subprocess.run([binary, "-title", title, "-message", line, "-group", "gpu-watch",
                     "-open", link], check=True, timeout=25)
@@ -89,6 +101,10 @@ def check(folder, alerts):
     history = folder / "alerted.json"
     previous = json.loads(history.read_text()) if history.exists() else {}
     rows, issues = collect()
+    # Show current eBay listings only in the two HTML reports. Their shipping
+    # estimates are not for our destination. Never rank or archive these rows.
+    marketplace = [r for r in rows if r["seller"] == "eBay" and comparison.product_link(r)]
+    rows = [r for r in rows if r["seller"] != "eBay"]
     offers = rank([row for row in rows if not row.get("quote_source")], WORKSTATION)
     seen = folder / "observed.json"
     observed = json.loads(seen.read_text()) if seen.exists() else {}
@@ -109,7 +125,8 @@ def check(folder, alerts):
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
         issues.append(f"Could not reuse previous price references: {exc}")
         quotes = comparison.references(rows, {}, timestamp)
-    data = dict(timestamp=timestamp, offers=offers, issues=issues, workstation=WORKSTATION, references=quotes)
+    data = dict(timestamp=timestamp, offers=offers, issues=issues, workstation=WORKSTATION,
+                references=quotes, marketplace=marketplace)
     listings = []
     for row in offers:
         status = "unknown" if not row["stock_known"] else "available" if row["in_stock"] else "unavailable"
@@ -126,7 +143,7 @@ def check(folder, alerts):
     save(seen, json.dumps(snapshot, indent=2))
     published = True
     try:
-        save(folder / "latest.public.html", public_report(record))
+        save(folder / "latest.public.html", public_report(dict(record, marketplace=marketplace)))
     except Exception as error:
         # Keep serving the last complete page. A rendering error must not suppress alerts.
         print(f"Public snapshot failed: {error}", file=sys.stderr)
