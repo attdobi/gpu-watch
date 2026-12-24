@@ -30,7 +30,9 @@ class PublicReport(TestCase):
                                  url="https://www.centralcomputer.com/p?zip=01234#private",
                                  value={"workstation": "private workstation name"}))
         self.assertIn("Fulfillment verified", html)
-        self.assertIn("Hot · RTX 5090", html)
+        self.assertIn("RTX 5090 · 32 GB", html)
+        self.assertIn('class="badge hot">Hot', html)
+        self.assertIn('class="pick good">Worth it', html)
         self.assertIn('href="https://www.centralcomputer.com/p"', html)
         self.assertIn("B&amp;H", html)
         for needle in ("01234", "private", "/Users/", "workstation name", "Shipping to"):
@@ -61,7 +63,10 @@ class PublicReport(TestCase):
                              price=17000, url="https://www.centralcomputer.com/mac"))
         self.assertIn('class="badge pass">Pass', html)
         self.assertIn("512 GB unified", html)
-        self.assertIn("Verified deals at target", html)
+        self.assertIn("Within budget", html)
+        self.assertIn("Wait for a better price", html)
+        self.assertIn("Not worth it", html)
+        self.assertNotIn('class="pick good"', html)
         self.assertIn("1,200 GB/s", html)
 
     def test_atomic_snapshot_and_render_failure(self):

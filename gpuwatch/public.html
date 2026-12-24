@@ -26,11 +26,19 @@ nav{min-height:76px;border-bottom:1px solid #ffffff24}
 .stamp{gap:8px}
 .stamp:before{content:"";height:7px;width:7px;background:#84efbe;border-radius:50%;box-shadow:0 0 0 4px #94ecc516}
 .stale .stamp:before{background:#ffc27e}
-.headline{position:relative;isolation:isolate;overflow:hidden;padding:37px 0 35px}
+.headline{position:relative;isolation:isolate;overflow:hidden;padding:30px 0}
 .eyebrow, .labels{font-weight:650;letter-spacing:.1em;text-transform:uppercase;font-size:11px}
 .eyebrow{color:#a0edcf;display:flex;align-items:center;gap:7px;letter-spacing:.13em}
 h1{font-size:clamp(32px,4.2vw,51px);line-height:1.08;letter-spacing:-.045em;margin:12px 0 10px;max-width:68%}
-#lead{max-width:min(62%,590px);font-size:16px;color:#d1e4e2}
+#lead{max-width:min(62%,590px);font-size:16px;color:#d1e4e2;text-wrap:pretty}
+#lead strong{color:#fff;white-space:nowrap}
+.pick{padding:4px 9px;border-radius:6px;letter-spacing:.025em;margin-left:6px}
+.pick.good,.links .primary{background:#a3edca;color:#103c35}
+.pick.pass{background:#ffe7bb;color:#69420e}
+.links{margin-top:20px;display:flex;gap:18px;align-items:center;font-size:14px;font-weight:620;color:#ccf4e4}
+.links:empty{display:none}
+.links .primary{padding:10px 15px;border-radius:9px}
+.links .primary:hover{text-decoration:none;background:#c3fbe0}
 .art{position:absolute;right:-1%;top:0;width:39%;height:100%;z-index:-1}
 .stats{gap:0;margin-top:25px}
 .stats div{display:flex;align-items:baseline;gap:7px;color:#c8dcda;font-size:14px;line-height:1}
@@ -38,7 +46,7 @@ h1{font-size:clamp(32px,4.2vw,51px);line-height:1.08;letter-spacing:-.045em;marg
 .stats b{color:#b2f5d8;font-size:23px;letter-spacing:-.04em}
 main{padding:32px 0 18px}
 h2{font-size:25px;letter-spacing:-.04em}
-.tools{margin:0 0 17px;gap:12px;flex-wrap:wrap}
+.tools{margin:0 0 7px;gap:12px;flex-wrap:wrap}
 .controls{display:flex;align-items:center;gap:18px}
 .filters{background:#e5edeb;padding:4px;border-radius:10px;gap:2px}
 button{background:transparent;cursor:pointer;border:0;border-radius:7px;padding:8px 14px;font:inherit;color:var(--dim);font-size:13px;line-height:1.2;font-weight:600}
@@ -51,15 +59,30 @@ input:before{content:"";display:block;width:13px;height:13px;background:white;bo
 input:checked:before{transform:translateX(13px)}
 input:focus-visible{outline-offset:2px}
 .list{background:white;border:1px solid var(--hair);border-radius:16px;box-shadow:0 3px 9px #0a373004;overflow:hidden}
-.line{display:grid;grid-template-columns:minmax(260px,1.7fr) minmax(126px,.83fr) minmax(120px,.75fr) minmax(140px,.8fr) 20px;gap:15px;padding:18px 24px;align-items:center}
+.line{display:grid;grid-template-columns:minmax(255px,1.75fr) minmax(125px,.93fr) minmax(122px,.82fr) minmax(150px,1fr) 20px;gap:15px;padding:18px 24px;align-items:center}
 .labels{background:#ebf1ef;color:#486460;padding-block:12px}
-.entry{border-top:1px solid #e2ebe9}
+.entry{border-top:1px solid #e2ebe9;scroll-margin-top:12px}
+.entry.good summary{background:#f0fbf6;box-shadow:inset 4px 0 #168363}
+.entry.good .cost,.entry.good .goal .sub{color:var(--green)}
+.entry:target summary{box-shadow:inset 4px 0 #168363}
+.entry:target:not([open]) summary{background:#f3faf7}
+.entry .decision{font-size:13px;font-weight:600}
+.badge.watch{background:#e5f1ff;color:#27577f}
+.entry .panel-bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:13px 24px;color:#27504e;font-size:14px}
+.panel-bar strong{margin-right:auto}
+.panel-bar a{font-size:13px;font-weight:550;color:var(--green)}
+.panel-bar a:hover{text-decoration:underline}
+.entry .stores{margin:0 24px 14px}
+.verified-only .stores,.verified-only .panel-bar strong,.stale .pick,.stale .links,.stale .stats,.stale .switch,.stale .check,.stale li .badge{display:none}
+.stale .entry summary,.stale .entry .stores .featured{background:white;box-shadow:none}
+.stale .entry .cost,.stale .entry .goal .sub{color:var(--ink)}
 .entry[open] summary{background:#f3faf7}
 summary{list-style:none;cursor:pointer}
 summary::-webkit-details-marker{display:none}
 summary:hover{background:#f6fbfa}
 .id b{font-size:17px;letter-spacing:-.02em}
-.count{margin-left:10px;color:#5f7474;font-size:12px;white-space:nowrap}
+.count{padding:4px 24px 10px;font-weight:650;color:#496563;font-size:13px}
+.count:empty{display:none}
 .sub{display:block;color:var(--dim);font-size:13px;line-height:1.45;font-weight:400;margin-top:3px;letter-spacing:0}
 .cost,.goal{letter-spacing:-.02em;font-size:17px;font-weight:650}
 .goal{font-weight:550;font-size:15px}
@@ -69,7 +92,6 @@ summary:hover{background:#f6fbfa}
 .badge.good{color:#006642;background:#d3f6e6}
 .toggle{height:9px;width:9px;border-right:1.8px solid #437069;border-bottom:1.8px solid #437069;transform:rotate(45deg);justify-self:center;margin-bottom:4px}
 [open] .toggle{transform:rotate(225deg);margin:4px 0 0}
-.blank .line{background:#fbfcfc;color:#4f6568}
 ul{padding:0 24px;background:#fbfdfc;list-style:none}
 li{display:grid;grid-template-columns:1fr max-content;gap:30px;padding:17px 12px;border-top:1px solid #e2ebe9;align-items:center}
 li a{font-size:14px;font-weight:560;overflow-wrap:anywhere}
@@ -78,8 +100,8 @@ li .cost{text-align:right;font-size:15px}
 .shop{font-size:13px;color:var(--dim);margin-bottom:3px}
 .check{color:var(--green);margin-left:10px;font-weight:650}
 .hint,.note,footer{font-size:13px;color:var(--dim)}
-.hint{margin:13px 3px 25px}
-.note{background:#eaf1ef;padding:16px 20px;border-radius:12px}
+.hint{margin:0 0 16px}
+.note{margin-top:20px;background:#eaf1ef;padding:16px 20px;border-radius:12px}
 .note p+p{margin-top:5px}
 .note b{color:#284949}
 #empty{padding:30px 16px;text-align:center;font-size:15px}
@@ -89,33 +111,45 @@ footer{border-top:1px solid var(--hair);padding:20px 0 32px}
 footer a{font-weight:600;color:#226552}
 @media(max-width:900px){
 .line{grid-template-columns:1.6fr .8fr .8fr 133px 14px;padding:15px 16px;gap:10px}
-.count{display:none}.id b{font-size:16px}.sub{font-size:12px}
+.id b{font-size:16px}.sub{font-size:12px}
 }
 @media(max-width:740px){
 nav{min-height:66px}.brand{font-size:20px;gap:7px}.brand svg{width:28px}
 .actions a,.art,.labels{display:none}.stamp{font-size:11px;line-height:1.5;text-align:right}.stamp time{max-width:110px;text-wrap:balance}.stamp:before{display:none}
 .headline{padding:25px 0}.eyebrow{font-size:10px}h1,#lead{max-width:none}#lead{font-size:14px}
+.links{font-size:13px;gap:12px;margin-top:16px;flex-wrap:wrap}
+.links .primary{padding:9px 12px}
+.pick{padding:3px 7px}
 .stats{margin-top:20px}.stats div{font-size:12px;gap:5px}.stats b{font-size:20px}.stats div+div{padding-left:12px;margin-left:12px}
 main{padding:23px 0}h2{font-size:22px}.tools{gap:10px}.controls{gap:10px;flex-wrap:wrap;width:100%;justify-content:space-between}
 button{font-size:12px;padding:8px 10px}.switch{font-size:12px}.filters{padding:3px}
-.line{grid-template-columns:minmax(0,1.15fr) minmax(0,.9fr) minmax(0,1fr) 14px;gap:11px 5px;padding:17px 14px}
-.id{grid-column:1/-2;grid-row:1}.id b{font-size:17px}.count{display:inline;font-size:11px}
-.toggle{grid-column:4;grid-row:1}.badge{grid-column:3/5;grid-row:2;justify-self:end;text-align:center;font-size:11px;padding:5px 7px}
-.goal,.cost{font-size:15px}.goal:before{content:"Target ";font-size:11px;color:#5c706a;display:block}.goal .sub{display:none}
+.line{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 14px;gap:12px 8px;padding:16px}
+.id{grid-column:1/-2;grid-row:1}.id b{font-size:16px}
+.toggle{grid-column:3;grid-row:1}
+.decision{grid-column:2/4;grid-row:2;text-align:right}
+.decision .badge{font-size:12px;padding:4px 9px}
+.goal,.cost{font-size:16px;grid-column:1/2;grid-row:2}
+.goal{grid-row:3;grid-column:1/-1;font-weight:500;font-size:12px;letter-spacing:0;color:var(--dim)}
+.goal:before{content:"Target ";font-weight:600}
+[data-kind=amd] .goal:before{content:""}
+.goal .sub{display:inline}.goal .sub:not(:empty):before{content:" · "}
+.entry .panel-bar{gap:9px;padding:12px 14px}.panel-bar a,.panel-bar strong{font-size:12px}
+.entry .stores{margin:0 12px 12px}.count{padding:4px 15px 8px}
 .entry:first-of-type{border-top:0}
 li{display:block;padding:14px 0}ul{padding:0 15px}li .cost{text-align:left;margin-top:6px;display:flex;gap:10px;align-items:baseline}
 .note{padding:14px}.hint{margin-bottom:18px}
 }
 @media(max-width:550px){.controls{display:contents}.tools h2{order:1}.tools label{order:2}.filters{order:3;width:100%}.filters button{flex:auto;padding:9px 3px;white-space:nowrap}}
-@media(max-width:355px){.filters button{font-size:11px}}
+@media(max-width:370px){.filters button{font-size:11px}.stats div+div{margin-left:7px;padding-left:7px}
+.stats div{font-size:11px;gap:3px}.stats b{font-size:17px}.eyebrow{letter-spacing:.06em;gap:3px}
+.line{padding-inline:12px}.links{font-size:12px}.links .primary{padding-inline:9px}
+.entry .panel-bar{gap:7px}.panel-bar a,.panel-bar strong{font-size:11px}}
 {{store_style}}
-.compare-row{display:flex;flex-wrap:wrap;background:#f3faf7;padding:0 24px 12px;gap:15px}
-.compare-row a{font-size:13px;color:#086648;font-weight:550}
 .note a{color:#086648;text-decoration:underline}
 </style>
 </head>
 <body>
-<header>
+<header id="today">
 <nav><a class="brand" href="/">
 <svg width="34" height="34" viewBox="0 0 32 32" fill="none" aria-hidden="true">
 <rect width="32" height="32" rx="8" fill="#a3edca"/><path d="M10 5v4m6-4v4m6-4v4M5 10h4m-4 6h4m-4 6h4m14-12h4m-4 6h4m-4 6h4M10 23v4m6-4v4m6-4v4" stroke="#103c35" stroke-width="2"/><rect x="8" y="8" width="16" height="16" rx="2" stroke="#103c35" stroke-width="2"/><path d="m11 18 3-4 3 3 4-5" stroke="#103c35" stroke-width="2"/></svg>
@@ -123,10 +157,12 @@ GPU Watch</a><div class="actions">
 <span class="stamp"><time id="checked" datetime="{{iso}}" data-next="{{next}}">{{time}}</time></span>
 <a href="https://github.com/attdobi/gpu-watch" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div></nav>
 <div class="headline">
-<div class="eyebrow">Bay Area &nbsp; / &nbsp; Price &amp; stock tracker</div>
+<noscript>Check the scan time above. Prices and stock may have changed since this snapshot.</noscript>
+<div class="eyebrow"><span id="today-title">Deal of the day</span> &nbsp; / &nbsp; Bay Area {{pick}}</div>
 <h1>{{heading}}</h1>
 <p id="lead">{{message}}</p>
-<div class="stats"><div><b>{{listings}}</b> listings</div><div><b>{{verified}}</b> verified</div><div><b>{{deals}}</b> at target</div></div>
+<div class="links">{{links}}</div>
+<div class="stats"><div><b>{{listings}}</b> {{listing_label}}</div><div><b>{{verified}}</b> verified</div><div><b>{{deals}}</b> {{deal_label}}</div></div>
 <svg class="art" viewBox="0 0 430 265" fill="none" aria-hidden="true">
 <defs>
 <pattern id="pins" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="#a2e7cf" opacity=".26"/></pattern>
@@ -149,9 +185,8 @@ GPU Watch</a><div class="actions">
 </g></svg>
 </div></header>
 <main>
-{{prices}}
 <div class="tools">
-<h2>Watchlist</h2>
+<h2 id="board">Best offers by model</h2>
 <div class="controls" hidden>
 <div class="filters" role="group" aria-label="Hardware">
 <button data-kind="all" aria-pressed="true">All</button>
@@ -163,55 +198,29 @@ GPU Watch</a><div class="actions">
 <label class="switch"><input id="verified" type="checkbox" role="switch">Verified only</label>
 </div>
 </div>
-<div class="list">
-<div class="line labels"><div>Hardware</div><div>Direct price</div><div>Target</div><div>Status</div></div>
+<p class="hint">Each row shows the lowest verified price or, if none qualified, a price to check. Open a row to compare stores.</p>
+<div class="list" role="region" aria-labelledby="board">
+<div class="line labels"><div>Hardware</div><div>Price &amp; store</div><div>Target</div><div>Verdict</div></div>
 {{groups}}
 <p id="empty" hidden role="status">No matching offers. Try another filter.</p>
 </div>
-<p class="hint">The watchlist uses this scan’s direct listings. Select a model for store links and pickup details. Verified offers appear first, sold-out listings last.</p>
+{{source_note}}
 <div class="note">
-<p><b>How we rank deals</b> · A verified RTX 5090 at $1,999 or less is Hot. RTX PRO targets scale with memory at the 96 GB price per GB. Pass means stock was verified but the price missed the target.</p>
+<p><b>How we rank deals</b> · Only verified GPUs at or below target can win. The RTX 5090 gets first priority at {{geforce_target}} or less. For RTX PRO, we favor more memory, then the lowest price. Targets scale with memory from the 96 GB budget. If none qualify, we show the verified GPU closest to its target by percentage.</p>
+<p><b>Mac Studio</b> · The target is a spending limit for the whole computer. A configured price alone doesn’t confirm stock.</p>
 <p><b>AMD Radeon</b> · Price comparison only. Check <a href="https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/compatibility/compatibilityrad/native_linux/native_linux_compatibility.html" target="_blank" rel="noopener noreferrer">ROCm support</a> for your software. Treat each card as a separate memory budget.</p>
 <p><b>Coverage</b> · Verified offers require a new item, confirmed stock and eligible pickup or shipping. {{coverage}} Check availability with the seller.</p>
 </div>
 </main>
 <footer><div class="foot"><span>GPU Watch · Scans every 4 hours, Pacific time</span><a href="https://github.com/attdobi/gpu-watch">Source on GitHub ↗</a></div></footer>
 <script>
-const picker = document.querySelector('#model');
-const panels = [...document.querySelectorAll('.price-panel')];
-function showPrices() {
-  for (const panel of panels) {
-    panel.hidden = panel.id !== picker.value;
-    panel.querySelector('h3').hidden = true;
-  }
-}
-function readSelection() {
-  const match = panels.find(p => '#' + p.id === location.hash);
-  if (match) picker.value = match.id;
-  showPrices();
-}
-picker.hidden = false;
-readSelection();
-picker.addEventListener('change', () => {
-  showPrices();
-  history.replaceState(null, '', '#' + picker.value);
-});
-window.addEventListener('hashchange', readSelection);
-for (const link of document.querySelectorAll('.compare-row a')) {
-  link.addEventListener('click', event => {
-    event.preventDefault();
-    picker.value = link.hash.slice(1);
-    picker.dispatchEvent(new Event('change'));
-    document.querySelector('#compare').scrollIntoView();
-    picker.focus({preventScroll:true});
-  });
-}
 const controls = document.querySelector('.controls');
 const buttons = [...controls.querySelectorAll('button')];
 const toggle = document.querySelector('#verified');
 const groups = [...document.querySelectorAll('.entry')];
 let kind = 'all';
 function filter() {
+  document.body.classList.toggle('verified-only', toggle.checked);
   buttons.forEach(button => button.setAttribute('aria-pressed', button.dataset.kind === kind));
   for (const group of groups) {
     const verified = Number(group.dataset.n);
@@ -227,25 +236,53 @@ for (const button of buttons) button.addEventListener('click', () => { kind = bu
 toggle.addEventListener('change', filter);
 controls.hidden = false;
 filter();
+// Keep shared model links useful even when the scan changes the row order.
+function openModel() {
+  const group = groups.find(entry => '#' + entry.id === location.hash);
+  if (!group) return;
+  if (group.hidden) {
+    kind = 'all';
+    toggle.checked = false;
+    filter();
+  }
+  group.open = true;
+  group.scrollIntoView({block:'start'});
+}
+window.addEventListener('hashchange', openModel);
+for (const link of document.querySelectorAll('a[href^="#"]')) {
+  link.addEventListener('click', () => {
+    if (link.hash === location.hash) openModel();
+  });
+}
+openModel();
 const checked = document.querySelector('#checked');
 const scanned = Date.parse(checked.dateTime);
 function checkAge() {
-  if (Date.now() - scanned < 5 * 3600000) return;
+  if (Date.now() - scanned < 5 * 3600000 || document.body.classList.contains('stale')) return;
+  document.querySelector('#today-title').textContent = 'Last scan';
+  document.querySelector('#board').textContent = 'Previous prices by model';
+  document.querySelector('.hint').textContent = 'These prices are over five hours old. Check each store for current availability.';
+  for (const label of document.querySelectorAll('.decision')) label.textContent = 'Out of date';
+  for (const label of document.querySelectorAll('.store span, li[data-verified="1"] > div:first-child > .sub')) {
+    label.textContent = 'Recheck stock';
+  }
+  toggle.checked = false;
+  filter();
   document.body.classList.add('stale');
   document.querySelector('h1').textContent = 'Past price snapshot';
   document.querySelector('#lead').textContent = 'The latest check is overdue. Verify current stock and prices with the store.';
 }
 checkAge();
+setInterval(checkAge, 60000);
 // Give the scanner three minutes to finish. Back off if the last check is overdue.
 if (location.protocol === 'https:' || location.protocol === 'http:') {
   const delay = Date.parse(checked.dataset.next) + 3 * 60000 - Date.now();
   const refreshAt = Date.now() + (delay > 0 ? delay : 15 * 60000);
   function refresh() {
-    checkAge();
     if (!document.hidden && navigator.onLine && Date.now() >= refreshAt) location.reload();
   }
   setInterval(refresh, 60000);
-  document.addEventListener('visibilitychange', refresh);
+  document.addEventListener('visibilitychange', () => { checkAge(); refresh(); });
   window.addEventListener('online', refresh);
 }
 </script>

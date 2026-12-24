@@ -122,13 +122,17 @@ def _variant(row):
     model = row["model"]
     if model == "RTX PRO 6000":
         return "Max-Q" if re.search(r"max[- ]?q", row["title"], re.I) else "Workstation"
-    if model == "Mac Studio M5 Ultra":
-        cores = re.search(r"\b(64|80)[ -]core GPU\b", row["title"], re.I)
+    if model.startswith("Mac Studio"):
+        cores = re.search(r"\b(\d+)[ -]core GPU\b", row["title"], re.I)
         return cores[1] if cores else ""
     return ""
 
 
-def _models():
+def configuration(row):
+    return row["model"], row["gb"], _variant(row)
+
+
+def models():
     for model, gb, _ in GPU_SPECS + RADEON_SPECS:
         for version in (("Workstation", "Max-Q") if model == "RTX PRO 6000" else ("",)):
             yield (model, gb, version), f"{model} {version}".strip() + f" · {gb} GB"
@@ -139,7 +143,11 @@ def _models():
 def _stores(key):
     model, gb, version = key
     mac = model.startswith("Mac")
-    query = f"{model} {version}-core GPU {gb}GB 8TB" if mac else f"{model} {version} {gb}GB"
+    if mac:
+        chip = f"{version}-core GPU" if version else ""
+        query = f"{model} {chip} {gb}GB 8TB"
+    else:
+        query = f"{model} {version} {gb}GB"
     if model.startswith("RTX PRO"):
         query += " Blackwell"
     term = quote_plus(" ".join(query.split()))
@@ -149,6 +157,8 @@ def _stores(key):
         "B&H": "https://www.bhphotovideo.com/c/search?sts=ma&q=" + term,
     }
     if mac:
+        if model != "Mac Studio M5 Ultra":
+            return {"Apple": "https://www.apple.com/shop/buy-mac/mac-studio", **links}
         sku = next(k for k, (size, cores, _) in SKUS.items() if (size, str(cores)) == (gb, version))
         links["B&H"] = PAGES[sku]
         return {"Apple": "https://www.apple.com/shop/buy-mac/mac-studio", **links,
@@ -166,14 +176,42 @@ def _stores(key):
     return links
 
 
-def _stock(row):
-    if row.get("sold_out") or (row.get("stock_known") and row.get("in_stock") is False):
-        return "Sold out"
+# Only fixed labels may reach the public report. Never copy raw delivery details.
+REASONS = {"Above limit", "Delivery unverified", "Seller or condition unverified",
+           "Santa Clara pickup unverified", "Unavailable", "Stock unverified", "Comparison only"}
+UNAVAILABLE = {"Unavailable", "Coming soon", "Special order"}
+
+
+def status(row):
+    if row.get("sold_out") or (row.get("stock_known") is True and row.get("in_stock") is False):
+        return "Unavailable"
     if row.get("coming_soon"):
         return "Coming soon"
     if row.get("special_order"):
         return "Special order"
-    if not row["reason"]:
+    if row.get("quote_source") or row.get("stock_known") is not True or row.get("in_stock") is not True:
+        return "Stock unverified"
+    if row["model"].startswith("Radeon"):
+        return "Comparison only"
+    if row.get("reason") in REASONS:
+        return row["reason"]
+    if row.get("reason") != "" or row.get("condition") != "new" or not row.get("delivery"):
+        return "Unverified"
+    return "Verified"
+
+
+def offer_order(row):
+    """Use the same choice for the model summary and its retailer tile."""
+    state = status(row)
+    return (bool(row.get("quote_source")), state != "Verified", state in UNAVAILABLE,
+            row["price"], "Founders Edition" not in row["title"], row["seller"], product_link(row))
+
+
+def _stock(row):
+    state = status(row)
+    if state in UNAVAILABLE:
+        return "Sold out" if state == "Unavailable" else state
+    if state == "Verified":
         return "Verified pickup" if "pickup" in row["delivery"].lower() else "Verified"
     if row["seller"] == "Apple":
         return "Configured price"
@@ -184,7 +222,7 @@ def _stock(row):
     return "Stock unverified"
 
 
-def _tile(shop, link, rows):
+def _tile(shop, link, rows, best):
     name = NAMES.get(shop, shop)
     candidates = [r for r in rows if r["seller"] == shop]
     if shop == "PNY" and not candidates:
@@ -194,20 +232,18 @@ def _tile(shop, link, rows):
             candidates = alternate
         else:
             candidates = [r for r in brand if r["seller"] == "NVIDIA"] or brand
-    if shop == "NVIDIA":
+    if shop == "NVIDIA" and best not in candidates:
         candidates = [r for r in candidates if not re.search(r"\bPNY\b", r["title"], re.I)] or candidates
     if not candidates:
         return (f'<a class="store missing" href="{escape(link)}" target="_blank" rel="noopener noreferrer">'
                 f'<b>{escape(name)} ↗</b><strong>Check store</strong><span>No recent price</span></a>')
 
-    def order(r):
-        return (bool(r.get("quote_source")), _stock(r) in ("Sold out", "Special order", "Coming soon"),
-                r["price"], "Founders Edition" not in r["title"])
-
-    row = min(candidates, key=order)
+    row = min(candidates, key=offer_order)
+    featured = row is best and row["seller"] == shop and status(row) == "Verified"
+    style = "store featured" if featured else "store"
     source = _stock(row)
     note = ""
-    if row.get("quote_source"):
+    if row.get("quote_source") and row.get("observed"):
         stamp = datetime.fromisoformat(row["observed"])
         if stamp.tzinfo:
             stamp = stamp.astimezone(PACIFIC)
@@ -222,63 +258,51 @@ def _tile(shop, link, rows):
     if shop == "Best Buy" and "Founders Edition" in row["title"]:
         name = "Best Buy · FE"
     price = f'${row["price"]:,.2f}'
-    return (f'<a class="store" href="{escape(product_link(row))}" title="{escape(row["title"])}" '
+    return (f'<a class="{style}" href="{escape(product_link(row))}" title="{escape(row["title"])}" '
             f'target="_blank" rel="noopener noreferrer"><b>{escape(name)} ↗</b>'
             f'<strong>{price}</strong><span>{source}</span><small>{note}</small></a>')
 
 
-def _panel_id(key):
+def panel_id(key):
     model, gb, edition = key
     return f'{model}-{gb}-{edition}'.lower().replace(' ', '-').rstrip('-')
 
 
-def price_links(key):
-    links = []
-    for variant, label in _models():
-        if variant[:2] == key:
-            edition = variant[2]
-            if edition.isdigit():
-                edition += "-core GPU"
-            links.append(f'<a href="#{_panel_id(variant)}">Compare {edition or "store"} prices ↑</a>')
-    return '<div class="compare-row">' + "".join(links) + '</div>' if links else ""
+def store_grid(key, matches, best=None):
+    """Show retailers with verified offers first, then price checks and manual lookups."""
+    shops = _stores(key)
+    priced = {}
+    for row in sorted(matches, key=offer_order):
+        priced.setdefault(row["seller"], product_link(row))
+    shops = {**priced, **shops}
+    tiles = "".join(_tile(name, link, matches, best) for name, link in shops.items())
+    return f'<div class="stores">{tiles}</div>'
 
 
-def store_prices(rows, quotes, interactive=False):
+def store_prices(rows, quotes):
     groups = {}
     for row in [*rows, *quotes]:
         if product_link(row):
-            groups.setdefault((row["model"], row["gb"], _variant(row)), []).append(row)
-    panels, options = [], {}
-    for key, label in _models():
-        matches = groups.get(key, [])
-        shops = _stores(key)
-        for row in matches:
-            shops.setdefault(row["seller"], product_link(row))
-        tiles = "".join(_tile(name, link, matches) for name, link in shops.items())
-        grid = f'<div class="stores">{tiles}</div>'
-        if interactive:
-            brand = {"Mac": "Apple Mac Studio", "Radeon": "AMD Radeon", "RTX": "NVIDIA RTX"}[key[0].split()[0]]
-            options.setdefault(brand, []).append(f'<option value="{_panel_id(key)}">{label}</option>')
-            panels.append(f'<div class="price-panel" id="{_panel_id(key)}"><h3>{label}</h3>{grid}</div>')
-        else:
-            panels.append(f'<details><summary>{label}</summary>{grid}</details>')
-    choices = "".join(f'<optgroup label="{name}">{"".join(items)}</optgroup>' for name, items in options.items())
-    picker = (f'<select id="model" aria-label="Compare store prices for" hidden>{choices}</select>'
-              if interactive else "")
-    return f"""<section id="compare"><div class="picker"><h2>Store prices</h2>{picker}</div>
-    {''.join(panels)}
-    <p class="source-note">Prices in USD before tax. Each link opens the product or store.
+            groups.setdefault(configuration(row), []).append(row)
+    panels = []
+    for key, label in models():
+        grid = store_grid(key, groups.get(key, []))
+        panels.append(f'<details><summary>{label}</summary>{grid}</details>')
+    return f'<section id="compare"><h2>Store prices</h2>{"".join(panels)}{SOURCE_NOTE}</section>'
+
+
+SOURCE_NOTE = """<p class="source-note">Prices in USD before tax. Each link opens the product or store.
     Dated prices, <a href="https://www.gpurestock.com/coverage" target="_blank" rel="noopener noreferrer">GPU Restock</a>
     and <a href="https://stockmaid.com/skus/6614151" target="_blank" rel="noopener noreferrer">StockMaid</a>
-    reports are for comparison only. Confirm the exact board, stock and pickup location before buying.</p></section>"""
+    reports are for comparison only. Confirm the exact board, stock and pickup location before buying.</p>"""
 
 
 STORE_STYLE = """
 #compare{margin:0 0 28px}
-.picker{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
-.picker select{color:#173b3c;font:inherit;font-size:14px;font-weight:570;padding:9px 12px;background:white;border:1px solid #cbdcd8;border-radius:9px;max-width:100%;cursor:pointer}
 .stores{display:flex;flex-wrap:wrap;border:1px solid #d9e4e2;border-radius:14px;background:#dfebe7;overflow:hidden;gap:1px}
 .store{flex:1 1 200px;min-width:0;display:block;padding:14px 18px;background:white;text-decoration:none;color:#102d31;overflow-wrap:anywhere}
+.store.featured{background:#f1f6fa;box-shadow:inset 0 3px #758ba0}
+.entry.good .store.featured{background:#ecfbf5;box-shadow:inset 0 3px #168363}
 .store:hover{background:#f3faf7;text-decoration:none}
 .store:hover b{text-decoration:underline}
 .store b,.store span,.store small{font-size:12px;color:#526a6d;font-weight:500;display:block;line-height:1.45;margin:0;padding:0;background:none}
@@ -290,8 +314,6 @@ STORE_STYLE = """
 #compare details{padding:12px;background:#fff;border-color:#d9e4e2;color:#173b3c}
 #compare details[open] summary{margin-bottom:12px}
 @media(max-width:740px){
-.picker{display:block}.picker select{display:block;width:100%;margin-top:10px;font-size:16px}
 .store{flex-basis:45%;padding:11px 12px}.store strong{font-size:17px}.store b,.store small,.store span{font-size:11px}
 }
-@media(max-width:370px){.picker select{font-size:13px;padding-inline:7px}}
 """

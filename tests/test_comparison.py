@@ -1,5 +1,6 @@
 """Offline regression tests for price sources, model variants and alert isolation."""
 from datetime import datetime
+import re
 from unittest import TestCase
 
 from gpuwatch import amazon, bestbuy, comparison, policy, public, tracker, value
@@ -9,7 +10,7 @@ CHECKED = "2026-12-22T17:45:00-08:00"
 
 
 class Comparisons(TestCase):
-    def test_mac_titles_and_store_selector(self):
+    def test_mac_titles_and_store_urls(self):
         title = "Apple Mac Studio M5 Ultra 256GB 64-core GPU 8TB SSD"
         self.assertTrue(amazon._standalone(title))
         for extra in (" 80-core GPU", " 4TB", " dock", " upgrade", " 512GB"):
@@ -30,7 +31,7 @@ class Comparisons(TestCase):
             self.assertIsNone(public.target(name, size))
             self.assertNotIn("value", item)
             self.assertEqual(policy.changes(rows, {}), {})
-            self.assertIn("GDDR6", public.group((name, size), rows))
+            self.assertIn("GDDR6", public.group(comparison.configuration(item), rows))
 
     def test_radeon_mismatch_and_accessories(self):
         for title in ("AMD Radeon AI PRO R9700 48GB", "AMD Radeon PRO W7900 32GB",
@@ -66,9 +67,8 @@ class Comparisons(TestCase):
 
     def test_variants_and_seller_separation(self):
         refs = comparison.references([], {}, CHECKED)
-        html = comparison.store_prices([], refs, True)
-        panels = {part.split('"')[0]: part.split("</div></div>")[0]
-                  for part in html.split('class="price-panel" id="')[1:]}
+        html = public.render(dict(checked=CHECKED, listings=[], references=refs, issues=[]))
+        panels = dict(re.findall(r'<details [^>]*id="([^"]+)"[^>]*>(.*?)</details>', html, re.S))
         for key, amount in (("256-64", "12,999"), ("256-80", "14,299"), ("512-80", "25,799")):
             panel = panels["mac-studio-m5-ultra-" + key]
             self.assertIn(amount, panel)

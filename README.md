@@ -1,14 +1,18 @@
 # GPU Watch
 
-[Open GPU Watch](https://gpuwatch.attiladobi.com/) to compare Bay Area GPU and Mac Studio prices, stock and pickup locations. Select a model to see store links and prices per GB. **Verified only** hides listings that failed any availability, fulfillment or price-limit check. A verified listing can still be too expensive to recommend.
+[Open GPU Watch](https://gpuwatch.attiladobi.com/) to compare Bay Area GPU and Mac Studio prices, stock and pickup locations. The dashboard ranks every model on each scan. Open any row to compare stores, pickup options and prices per GB. **Verified only** hides listings that failed any availability, fulfillment or price-limit check. A verified listing can still be too expensive to recommend.
 
 The Mac mini checks retailers **every four hours** at midnight, 4 a.m., 8 a.m., noon, 4 p.m. and 8 p.m. Pacific. Scans and the website depend on the Mac being awake, online and signed in. GPU Watch never places orders.
 
 ## Compare prices
 
-Under **Store prices**, choose a model. The selector separates Workstation and Max-Q editions of the 96 GB RTX PRO 6000 and each M5 Ultra memory and GPU-core combination. Select a price to open the retailer. A **Check store** link is a manual lookup when a recent price is missing.
+**Deal of the day** updates every four hours. It highlights the top verified GPU in the latest scan. Every qualifying model gets a green **Worth it** verdict. The RTX 5090 gets first priority at its target. RTX PRO cards follow in descending memory order, then by price. If no verified GPU meets its target, the dashboard shows the closest verified miss by percentage and the dollar gap. A scan with no verified GPUs has no winner.
 
-The watchlist and its counts use direct listings from the current scan. Store comparisons can also include dated observations. GPU Watch keeps these in `references` separately from `listings` in the scan JSON. A reference cannot trigger a notification, reset a previous alert or count as verified inventory.
+**Best offers by model** shows one row per configuration. The cheapest verified offer takes precedence over cheaper unconfirmed listings. Prices above target get a **Not worth it** verdict even when stock is unknown. A promising price with incomplete checks needs confirmation. AMD is comparison only. Mac Studio uses a whole-system spending cap and stays out of the GPU ranking.
+
+Open a row for store links and individual listings. [Max-Q](https://gpuwatch.attiladobi.com/#rtx-pro-6000-96-max-q) and [Workstation](https://gpuwatch.attiladobi.com/#rtx-pro-6000-96-workstation) have separate rows, as do different M5 Ultra GPU core counts. A **Check store** link is a manual lookup when a recent price is missing.
+
+Listing and verification counts use direct listings from this scan. The GPU deal count covers distinct configurations. Store comparisons can also include dated observations. GPU Watch keeps these in `references` separately from `listings` in the scan JSON. A reference cannot trigger a notification, reset a previous alert or count as verified inventory.
 
 - A current direct listing takes precedence over a reference for the same product URL. Last-seen retailer prices, including the initial December 22 page checks, expire after seven calendar days. A failed scan never renews their dates.
 - [GPU Restock](https://www.gpurestock.com/coverage) supplies recent Amazon, B&H and Newegg price observations for selected RTX cards. Its quotes expire after 24 hours. [StockMaid](https://stockmaid.com/skus/6614151) provides a second check for the Founders Edition and PNY RTX 5090 at Best Buy. Only its current and previous UTC dates qualify for display.
